@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>지면 리더</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="지면">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffffff">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Display:ital,wdth,wght@0,62.5..100,600..900;1,62.5..100,600..900&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,700;1,8..60,400;1,8..60,700&family=Noto+Serif+KR:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quiet broadsheet — black ink, hairline rules, nothing that moves but the page.
+   IDEA: a printed newspaper page: fixed columns, turn the page instead of scrolling.
+   PICTURE: the paginated article itself, headline across the columns.
+   COLOUR and TYPE: plain white, ink black, one link blue (WSJ "turn to page"); condensed bold Noto Serif Display heads, Source Serif / Noto Serif KR body.
+   LAYOUT: thin toolbar, full-bleed page, columns with rules, folio at the foot. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141414);--paper:light-dark(#ffffff,#141414);--ink:light-dark(#111111,#e9e9e6);--mute:light-dark(#4a4a4a,#a8a8a4);--rule:light-dark(#111111,#d8d8d4);--hair:light-dark(#cfcfcf,#3a3a3a);--blue:light-dark(#1d5fa8,#7fb0ea);--fs:16px;--body:"Source Serif 4","Noto Serif KR",Georgia,serif;--text:"Newsreader","Noto Serif KR",Georgia,serif;--hd:"Noto Serif Display","Noto Serif KR",Georgia,serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+.serif{font-family:var(--body)}
+.head{font-family:var(--hd);font-weight:800;font-stretch:78%}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<style>
+#home{max-width:760px;margin:0 auto;padding:22px max(4vw,16px) 60px;font-family:var(--body)}
+.nameplate{text-align:center;border-bottom:1px solid var(--rule);padding:4px 0 8px}
+.motto{font-size:12px;font-style:italic;color:var(--mute);margin:2px 0 0}
+.nameplate h1{margin:0;font-family:var(--hd);font-weight:900;font-size:clamp(56px,17vw,96px);line-height:1.05;letter-spacing:.02em}
+.dateline{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--rule);padding:5px 0;font-size:13px;color:var(--ink)}
+.lead{font-size:17px;margin:18px 0 14px;color:var(--mute)}
+.load{display:flex;gap:8px}
+.load input{flex:1;height:48px;border:1px solid var(--rule);background:var(--paper);padding:0 12px;font-size:16px;border-radius:0}
+.btn{height:48px;padding:0 18px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:600;border-radius:0;white-space:nowrap}
+.btn.ghost{background:transparent;color:var(--ink)}
+.msg{min-height:22px;margin:10px 0 0;font-size:14px;color:var(--mute)}
+.msg.err{color:light-dark(#a3261b,#ff8d80)}
+details.paste{margin-top:14px;border-top:1px solid var(--hair);padding-top:10px}
+details.paste summary{cursor:pointer;font-weight:600;padding:8px 0;min-height:44px;display:flex;align-items:center}
+.paste input,.paste textarea{width:100%;border:1px solid var(--rule);background:var(--paper);padding:10px 12px;font-size:16px;border-radius:0;margin-bottom:8px}
+.paste textarea{height:180px;resize:vertical}
+.index h2{font-family:var(--hd);font-weight:800;font-stretch:78%;font-size:22px;margin:34px 0 0;padding-bottom:4px;border-bottom:2px solid var(--rule)}
+.index ul{list-style:none;margin:0;padding:0}
+.index li{display:flex;align-items:center;border-bottom:1px solid var(--hair)}
+.index a{flex:1;display:block;padding:14px 0;color:inherit;text-decoration:none;cursor:pointer}
+.index a b{display:block;font-size:21px;line-height:1.2;font-weight:800}
+.index a span{font-size:13px;color:var(--mute)}
+.index .x{width:44px;height:44px;border:0;background:none;color:var(--mute);font-size:20px}
+.tag{white-space:nowrap;font-size:11px;border:1px solid var(--mute);padding:0 4px;margin-left:6px;vertical-align:2px}
+</style>
+<main id="home">
+  <header class="nameplate"><h1>지면</h1><p class="motto">나만을 위한 조간 · 스크롤 없는 신문</p></header>
+  <div class="dateline"><span id="today"></span><span>제1호 · 무료</span></div>
+  <p class="lead serif">읽고 싶은 글의 링크를 넣으면 신문 지면처럼 단으로 나눠 보여줍니다. 좌우로 넘기거나 화면 양끝을 탭하세요.</p>
+  <form class="load" id="urlForm">
+    <input id="url" type="url" inputmode="url" placeholder="https://… 기사 링크 붙여넣기" autocomplete="off" aria-label="기사 링크">
+    <button class="btn" id="go">펼치기</button>
+  </form>
+  <p class="msg" id="msg" role="status"></p>
+  <details class="paste" id="pasteBox">
+    <summary>본문 직접 붙여넣기 (유료 기사·링크가 안 될 때)</summary>
+    <input id="pTitle" placeholder="제목 (비워두면 첫 줄)" aria-label="제목">
+    <input id="pSrc" placeholder="출처 (선택)" aria-label="출처">
+    <textarea id="pBody" placeholder="기사 화면에서 본문을 전체 선택 → 복사 → 여기 붙여넣기" aria-label="본문"></textarea>
+    <button class="btn ghost" id="pGo" type="button">이 글로 지면 만들기</button>
+  </details>
+  <section class="index"><h2>최근 펼친 글</h2><ul id="list"></ul></section>
+</main>
+
+<style>
+#reader{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--paper)}
+.bar{display:flex;align-items:center;gap:4px;height:46px;padding:0 6px;border-bottom:1px solid var(--hair);flex:none;background:var(--paper)}
+.bar button{height:44px;min-width:44px;border:0;background:none;padding:0 8px;font-size:15px}
+.bar .pg{flex:1;text-align:center;font:italic 14px var(--body);color:var(--mute)}
+.panel{position:absolute;top:46px;right:6px;z-index:5;background:var(--paper);border:1px solid var(--rule);padding:12px;width:min(320px,calc(100% - 12px));box-shadow:0 8px 24px rgb(0 0 0/.18)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0}
+.row>span{font-size:14px}
+.seg{display:flex;border:1px solid var(--ink)}
+.seg button{height:38px;min-width:42px;border:0;background:none;padding:0 8px;font-size:14px}
+.seg button+button{border-left:1px solid var(--ink)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+#track{flex:1;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;font-size:var(--fs)}
+#track::-webkit-scrollbar{display:none}
+.page{flex:0 0 100%;height:100%;scroll-snap-align:start;scroll-snap-stop:always;display:flex;flex-direction:column;padding:12px 12px 6px;overflow:hidden}
+.mast{flex:none;padding-bottom:10px}
+.kick{font:700 12px var(--body);color:var(--mute);margin:0 0 6px}
+.mast h1{margin:0;line-height:1.04;text-wrap:balance;letter-spacing:-.01em;font-weight:800;font-stretch:78%}
+.mast h1:lang(ko){font-stretch:100%;font-weight:900;letter-spacing:-.03em}
+.by{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:14px;padding:5px 0;border-top:1.5px solid var(--rule);border-bottom:1.5px solid var(--rule);font:italic 700 13px var(--body);color:var(--ink)}
+.cols{flex:1;display:grid;min-height:0}
+.col{overflow:hidden;min-height:0;font-family:var(--text);font-optical-sizing:auto;line-height:var(--lh,1.24);letter-spacing:-.005em;font-weight:460}
+.col:lang(ko) :is(p,.li,blockquote){font-weight:400}
+.col:lang(ko){line-height:calc(var(--lh,1.24) + .18);letter-spacing:-.02em}
+.col p,.col blockquote,.col h3,.col .li{margin:0;text-align:justify;hyphens:auto;-webkit-hyphens:auto;hyphenate-limit-chars:6 2 3;overflow-wrap:break-word;word-break:keep-all}
+.col p{text-indent:1.1em}
+.col:lang(ko) :is(p,blockquote,.li){word-break:normal;line-break:strict}
+.col p.cont{text-indent:0}
+.col .brk{text-align-last:justify}
+.col h3{font-family:var(--hd);font-weight:800;font-stretch:85%;font-size:1.4em;line-height:1.1;margin:.7em 0 .3em;text-align:left}
+.col h3:first-child{margin-top:0}
+.col blockquote{margin:.35em 0;padding-left:.7em;border-left:2px solid var(--ink);font-style:italic}
+.col .li{padding-left:1em;text-indent:-.7em}
+.col .lines{text-indent:0;hyphens:manual;-webkit-hyphens:manual}
+.col .ln{display:block;white-space:nowrap;text-align:justify;text-align-last:justify;text-indent:0}
+.col .ln.end{text-align-last:auto}
+.col .ln.i1{text-indent:1.1em}
+.col .probe{position:absolute;visibility:hidden;white-space:nowrap;left:0;top:0;text-indent:0}
+.col{position:relative}
+.col .li.ll:not(.cont)>.ln:first-child{text-indent:-.75em}
+.col .li.ll:not(.cont)>.ln:first-child::before{content:"■";display:inline-block;width:1.25em;text-indent:0;font-size:.6em;vertical-align:.25em}
+.col .li:not(.cont):not(.ll)::before{content:"■ ";font-size:.6em;vertical-align:.25em}
+.col figure{margin:.2em 0 .6em;text-align:center}
+.col figure img{display:block;margin:0 auto;height:auto;cursor:zoom-in;background:var(--hair)}
+.col figcaption{font:italic 12.5px/1.35 var(--body);color:var(--mute);text-align:left;margin-top:4px}
+.folio{flex:none;display:flex;justify-content:space-between;align-items:baseline;gap:8px;border-top:1px solid var(--rule);margin-top:6px;padding-top:5px;font:13px var(--body);color:var(--mute)}
+.folio .turn{color:var(--ink);font-style:italic;border-bottom:2px solid var(--blue);padding-bottom:1px;white-space:nowrap}
+.folio .src{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+</style>
+<section id="reader" hidden>
+  <div class="bar">
+    <button id="back" aria-label="목록으로">← 목록</button>
+    <span class="pg" id="pg"></span>
+    <button id="prev" aria-label="이전 면">‹</button>
+    <button id="next" aria-label="다음 면">›</button>
+    <button id="aa" aria-label="보기 설정" aria-expanded="false"><span class="head">Aa</span></button>
+  </div>
+  <div class="panel" id="panel" hidden>
+    <div class="row"><span>단 수</span><div class="seg" data-k="cols"><button data-v="auto">자동</button><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button></div></div>
+    <div class="row"><span>글자 크기</span><div class="seg" data-k="fs"><button data-v="-1">가−</button><button data-v="+1">가+</button></div></div>
+    <div class="row"><span>줄 간격</span><div class="seg" data-k="lh"><button data-v="t">좁게</button><button data-v="n">보통</button><button data-v="w">넓게</button></div></div>
+    <div class="row"><span>이미지 크기</span><div class="seg" data-k="img"><button data-v="s">작게</button><button data-v="m">보통</button><button data-v="l">크게</button></div></div>
+    <div class="row"><span style="color:var(--mute);font-size:12px">이미지를 탭하면 확대해서 볼 수 있어요</span></div>
+  </div>
+  <div id="track" aria-live="polite"></div>
+</section>
+
+<style>
+#lb{position:fixed;inset:0;z-index:20;background:rgb(10 10 10/.94);touch-action:none;overflow:hidden}
+#lb img{position:absolute;left:50%;top:50%;max-width:96vw;max-height:86vh;transform-origin:center;user-select:none;-webkit-user-drag:none}
+#lb .ctl{position:absolute;bottom:max(16px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:8px}
+#lb button{width:48px;height:48px;border:1px solid #fff6;background:#0008;color:#fff;font-size:20px}
+#lb p{position:absolute;top:10px;left:16px;right:70px;color:#ddd;font-size:13px;margin:0}
+#lbX{position:absolute;top:6px;right:8px}
+</style>
+<div id="lb" hidden>
+  <p id="lbCap"></p>
+  <img id="lbImg" alt="">
+  <button id="lbX" aria-label="닫기">✕</button>
+  <div class="ctl"><button id="zOut" aria-label="축소">−</button><button id="z1" aria-label="원래 크기" style="font-size:13px">1:1</button><button id="zIn" aria-label="확대">+</button></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const fmtDate=d=>d.toLocaleDateString('ko-KR',{year:'numeric',month:'long',day:'numeric',weekday:'long'});
+$('today').textContent=fmtDate(new Date());
+
+/* ---------- sample article (written for this app) ---------- */
+const SAMPLE_IMG='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="900" height="560" viewBox="0 0 900 560"><rect width="900" height="560" fill="#ece8dc"/><rect x="170" y="60" width="560" height="440" fill="#fffefb" stroke="#222" stroke-width="3"/><rect x="200" y="90" width="500" height="44" fill="#222"/><g fill="#9a978d">'+[0,1,2].map(c=>Array.from({length:12},(_,r)=>`<rect x="${200+c*172}" y="${160+r*26}" width="${c==2&&r>8?90:156}" height="10"/>`).join('')).join('')+'</g><path d="M367 150v320M539 150v320" stroke="#c9c5b8" stroke-width="2"/><path d="M80 300h70l-20-20M80 300l-0 0M150 300l-20 20" stroke="#1d5fa8" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M820 300h-70l20-20M750 300l20 20" stroke="#1d5fa8" stroke-width="6" fill="none" stroke-linecap="round"/></svg>');
+const SAMPLE={id:'sample',sample:true,title:'스크롤 대신 넘기는 화면, 왜 더 잘 읽힐까',source:'지면 예시 기사 · Claude 작성',url:'',date:'',text:`종이 신문을 펼치면 눈은 먼저 지면 전체를 한 번 훑는다. 제목이 어디 있고, 기사가 몇 단에 걸쳐 있고, 사진이 어디쯤 놓였는지가 한눈에 들어온다. 읽기 시작하기도 전에 글의 크기와 모양을 알게 되는 셈이다.
+스크롤 화면은 다르다. 글은 아래로 끝없이 이어지고, 지금 어디쯤 읽고 있는지는 오른쪽 끝의 가느다란 막대로만 짐작할 수 있다. 손가락을 조금만 세게 밀어도 읽던 줄을 놓치고, 다시 찾느라 눈이 위아래를 오간다.
+## 고정된 지면이 주는 것
+페이지가 고정되어 있으면 텍스트가 화면 위의 '장소'를 갖는다. 왼쪽 단 위쪽에서 읽은 문장, 오른쪽 단 아래에서 본 인용문처럼 내용이 위치와 함께 기억에 남는다. 많은 사람이 종이책에서 "그 문장이 왼쪽 페이지 아래쯤 있었다"고 떠올리는 것도 같은 이유다.
+좁은 단도 한몫한다. 한 줄이 짧으면 눈이 줄 끝에서 다음 줄 처음으로 돌아가는 거리가 짧아지고, 시선을 크게 옮기지 않고도 한 줄을 한 번에 받아들일 수 있다. 신문이 오랫동안 여러 단 편집을 지켜온 데에는 지면 효율만이 아니라 이런 읽기의 리듬도 있었다.
+> 넘김은 작은 마침표다. 한 면을 다 읽었다는 감각이 다음 면으로 가는 힘이 된다.
+페이지를 넘기는 동작은 읽기에 작은 마디를 만든다. 한 면을 끝냈다는 감각이 분명하고, 남은 분량도 '3 / 7면'처럼 숫자로 보인다. 끝이 보이는 글은 끝까지 읽기 쉽다.
+## 이 앱의 사용법
+위쪽 입력창에 기사 링크를 넣고 '펼치기'를 누르면 본문만 뽑아 지면으로 다시 짠다. 화면 오른쪽 끝을 탭하면 다음 면, 왼쪽 끝을 탭하면 이전 면이다. 손가락으로 좌우로 밀어도 된다.
+[[img]]
+오른쪽 위 Aa 버튼에서 단 수, 글자 크기, 이미지 크기를 바꿀 수 있다. 바꾸는 즉시 지면이 다시 짜인다. 사진은 탭하면 크게 열리고, 두 손가락으로 벌려 확대할 수 있다.
+유료 기사처럼 링크로 본문을 가져올 수 없는 글은, 기사 화면에서 본문을 복사해 '본문 직접 붙여넣기'에 넣으면 같은 지면으로 볼 수 있다. 한 번 펼친 글은 목록에 남고, 마지막으로 읽던 면을 기억한다.`};
+
+/* ---------- hyphenation: soft hyphens at English syllable breaks, so justified columns stay tight ---------- */
+const SH='­';
+const V=/[aeiouy]/;
+const KEEP=new Set(['ch','sh','th','ph','wh','gh','ck','qu','ng']);
+const ONSET=new Set(['bl','br','cl','cr','dr','fl','fr','gl','gr','pl','pr','sc','sk','sl','sm','sn','sp','st','tr','tw','wr','str','spr','scr','spl','thr','chr','shr','sch']);
+const SUF=['tion','sion','tious','cious','ture','sure','ible','able','ment','ness','less','ful','ing','ism','ist'];
+function hyWord(w){
+  const m=w.match(/^([^A-Za-z]*)([A-Za-z]+)([^A-Za-z]*)$/);
+  if(!m)return w.includes('-')?w.split('-').map(hyWord).join('-'):w;
+  const [,pre,core,post]=m;
+  if(core.length<6||core===core.toUpperCase())return w;
+  const s=core.toLowerCase(),n=s.length;
+  const isV=i=>V.test(s[i])&&!(s[i]==='y'&&(i===0||V.test(s[i-1])))&&!(s[i]==='u'&&s[i-1]==='q');
+  // silent final e / -es / -ed
+  let end=n;
+  if(/[^aeiouy]e$/.test(s)&&!/le$/.test(s))end=n-1;
+  else if(/[^aeiouy](es|ed)$/.test(s)&&!/[td]ed$/.test(s)&&!/(s|x|z|ch|sh|c|g)es$/.test(s))end=n-2;
+  const groups=[];let i=0;
+  while(i<end){if(isV(i)){let j=i;while(j+1<end&&isV(j+1))j++;groups.push([i,j]);i=j+1}else i++}
+  const cuts=new Set();
+  for(let g=0;g<groups.length-1;g++){
+    const a=groups[g][1]+1,b=groups[g+1][0];const c=s.slice(a,b);let cut;
+    if(c.length===0)continue;
+    if(c.length===1)cut=a;
+    else if(c.length===2)cut=KEEP.has(c)||ONSET.has(c)&&c!=='st'?a:a+1;
+    else{const t3=c.slice(-3),t2=c.slice(-2);
+      if(ONSET.has(t3))cut=b-3;else if(KEEP.has(t2)||ONSET.has(t2))cut=b-2;else cut=b-1;
+      if(KEEP.has(c.slice(0,2))&&cut<a+2)cut=a+2}
+    cuts.add(cut);
+  }
+  // keep common suffixes whole
+  for(const x of SUF){if(s.endsWith(x)&&n-x.length>=2){let k=n-x.length;if(KEEP.has(s.slice(k-2,k)))k-=2;for(const c of [...cuts])if(c>k||(c>=k-2&&c<k))cuts.delete(c);cuts.add(k);break}}
+  let out='',last=0;
+  for(const c of [...cuts].sort((a,b)=>a-b)){if(c<2||n-c<3)continue;out+=core.slice(last,c)+SH;last=c}
+  return pre+out+core.slice(last)+post;
+}
+const hyText=t=>t.replace(/[A-Za-z][A-Za-z'’-]{5,}/g,hyWord);
+/* a block's words cut into syllable pieces, so a column can end mid-word with a hyphen like print */
+const hyCache=new WeakMap();
+const hyW=b=>{let w=hyCache.get(b);if(w)return w;w=[];
+  for(const t of b.w){const parts=hyText(t).split(/(?<=\u00AD|[A-Za-z]-)(?=[A-Za-z])/);w.push(...parts)}
+  hyCache.set(b,w);return w};
+
+/* ---------- content → blocks ---------- */
+const tok=s=>{s=s.replace(/\s+/g,' ').trim();const t=s.match(/\S+\s*/g)||[];return t.length*40<s.length?Array.from(s):t};
+const blk=(t,s)=>{s=(s||'').replace(/\s+/g,' ').trim();return s.length>1?{t,w:tok(s)}:null};
+function textToBlocks(txt){
+  const out=[];
+  for(let line of txt.split(/\n+/)){line=line.trim();if(!line)continue;
+    if(line==='[[img]]'){out.push({t:'img',src:SAMPLE_IMG,cap:'지면은 좌우로 넘깁니다'});continue}
+    let m;
+    if(m=line.match(/^#{1,6}\s+(.*)/))out.push(blk('h',m[1]));
+    else if(m=line.match(/^>\s*(.*)/))out.push(blk('q',m[1]));
+    else if(m=line.match(/^(?:[-*•·]|\d+[.)])\s+(.*)/))out.push(blk('li',m[1]));
+    else out.push(blk('p',line));
+  }
+  return out.filter(Boolean);
+}
+const SKIP='script,style,noscript,nav,footer,aside,form,button,iframe,svg,select,input,header nav,[aria-hidden=true]';
+function htmlToBlocks(html,base){
+  const doc=new DOMParser().parseFromString(html,'text/html');
+  doc.querySelectorAll(SKIP).forEach(n=>n.remove());
+  const root=doc.querySelector('article')||doc.querySelector('main')||doc.body;
+  const out=[];
+  const img=(n,cap)=>{let s=n.getAttribute('src')||n.getAttribute('data-src')||'';try{s=new URL(s,base||location.href).href}catch(e){return}
+    if(/^(https?:|data:image)/.test(s))out.push({t:'img',src:s,cap:(cap||n.getAttribute('alt')||'').replace(/^Image \d+:?\s*/,'').trim()})};
+  const walk=n=>{
+    for(const c of [...n.childNodes]){
+      if(c.nodeType===3){const b=blk('p',c.textContent);if(b&&c.textContent.trim().length>20)out.push(b);continue}
+      if(c.nodeType!==1)continue;
+      const t=c.tagName.toLowerCase();
+      if(t==='img'){img(c);continue}
+      if(t==='figure'){const i=c.querySelector('img'),fc=c.querySelector('figcaption');if(i)img(i,fc&&fc.textContent);else walk(c);continue}
+      if(/^h[1-6]$/.test(t)){out.push(blk('h',c.textContent));continue}
+      if(['p','blockquote','li','pre','dd','dt','figcaption','td'].includes(t)){
+        c.querySelectorAll('img').forEach(i=>img(i));
+        if(t!=='li'&&c.querySelector('p,li,h2,h3')){walk(c);continue}
+        out.push(blk(t==='blockquote'?'q':t==='li'?'li':'p',c.textContent));continue}
+      walk(c);
+    }
+  };
+  walk(root);
+  return out.filter(Boolean);
+}
+function tidy(blocks,title){
+  const tl=(title||'').replace(/\s+/g,'').toLowerCase();
+  const out=blocks.filter((b,i)=>{
+    if(b.t==='img')return true;
+    const s=b.w.join('').trim();
+    if(b.t==='h'&&s.replace(/\s+/g,'').toLowerCase()===tl)return false;
+    if(/^(Image \d+|Advertisement|광고|Skip to)/i.test(s))return false;
+    return true;
+  });
+  while(out.length&&out[out.length-1].t==='h')out.pop();
+  return out;
+}
+
+/* ---------- fetching ---------- */
+const host=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return ''}};
+async function fetchArticle(url){
+  const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),30000);
+  try{
+    const r=await fetch('https://r.jina.ai/'+url,{headers:{Accept:'application/json','X-Retain-Images':'all'},signal:ctl.signal});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const j=await r.json();const d=j.data||{};
+    const html=window.marked?marked.parse(d.content||''):'<pre>'+(d.content||'')+'</pre>';
+    const title=d.title||host(url);
+    return {title,url,source:host(url),date:d.publishedTime||'',blocks:tidy(htmlToBlocks(html,url),title)};
+  }finally{clearTimeout(tm)}
+}
+
+/* ---------- library ---------- */
+let lib=store.get('jm.lib',[]);
+const settings=Object.assign({cols:'auto',fs:13.5,img:'m',lh:'n'},store.get('jm.set2',{}));
+const saveLib=()=>store.set('jm.lib',lib.slice(0,15));
+function renderList(){
+  const items=[SAMPLE,...lib];
+  $('list').innerHTML=items.map((a,i)=>`<li><a data-i="${i}" tabindex="0"><b class="head"></b><span></span></a>${a.sample?'':`<button class="x" data-del="${i-1}" aria-label="삭제">×</button>`}</li>`).join('');
+  [...$('list').querySelectorAll('a')].forEach((el,i)=>{const a=items[i];el.querySelector('b').textContent=a.title;
+    el.querySelector('span').textContent=(a.source||'')+(a.pos&&a.pos.p?` · ${a.pos.p+1}면까지 읽음`:'');
+    if(a.sample){const t=document.createElement('span');t.className='tag';t.textContent='예시';el.querySelector('b').appendChild(t)}});
+}
+$('list').addEventListener('click',e=>{
+  const d=e.target.closest('[data-del]');if(d){lib.splice(+d.dataset.del,1);saveLib();renderList();return}
+  const a=e.target.closest('a[data-i]');if(!a)return;const i=+a.dataset.i;
+  open(i===0?prepSample():lib[i-1]);
+});
+const prepSample=()=>{if(!SAMPLE.blocks){SAMPLE.blocks=textToBlocks(SAMPLE.text)}return SAMPLE};
+function keep(a){lib=lib.filter(x=>x.url?x.url!==a.url:x.id!==a.id);a.id=a.id||Date.now().toString(36);a.saved=a.saved||Date.now();lib.unshift(a);saveLib();renderList()}
+
+const say=(t,err)=>{$('msg').textContent=t;$('msg').className='msg'+(err?' err':'')};
+$('urlForm').addEventListener('submit',async e=>{
+  e.preventDefault();let u=$('url').value.trim();if(!u)return;if(!/^https?:\/\//.test(u))u='https://'+u;
+  $('go').disabled=true;say('기사를 가져와 지면을 짜는 중…');
+  try{
+    const a=await fetchArticle(u);
+    const words=a.blocks.reduce((n,b)=>n+(b.w?b.w.length:0),0);
+    if(words<40){say('본문을 거의 못 가져왔어요. 유료·로그인 기사일 수 있어요 — 아래 "본문 직접 붙여넣기"를 써 보세요.',true);$('pasteBox').open=true;if(!words)return}
+    else say('');
+    keep(a);open(a);
+  }catch(err){
+    say(err.name==='AbortError'?'시간이 너무 오래 걸려 멈췄어요. 다시 시도하거나 본문을 붙여넣어 주세요.':'링크를 불러오지 못했어요. 이 화면이 외부 접속을 막고 있거나 사이트가 거부했을 수 있어요. 본문을 복사해 아래에 붙여넣으면 바로 볼 수 있어요.',true);
+    $('pasteBox').open=true;
+  }finally{$('go').disabled=false}
+});
+let pastedHTML='';
+$('pBody').addEventListener('paste',e=>{const h=e.clipboardData&&e.clipboardData.getData('text/html');pastedHTML=h||''});
+$('pBody').addEventListener('input',()=>{if(!$('pBody').value)pastedHTML=''});
+$('pGo').addEventListener('click',()=>{
+  const txt=$('pBody').value.trim();if(!txt)return;
+  let blocks=pastedHTML?htmlToBlocks(pastedHTML):textToBlocks(txt);
+  if(blocks.length<2)blocks=textToBlocks(txt);
+  let title=$('pTitle').value.trim();
+  if(!title){const f=blocks.find(b=>b.t!=='img');title=f?f.w.join('').trim().slice(0,120):'제목 없음';if(f&&f.w.join('').length<=120)blocks.splice(blocks.indexOf(f),1)}
+  const a={title,source:$('pSrc').value.trim()||'직접 붙여넣은 글',url:'',date:'',blocks:tidy(blocks,title)};
+  keep(a);open(a);$('pBody').value='';$('pTitle').value='';pastedHTML='';
+});
+
+/* ---------- reader ---------- */
+let cur=null,starts=[],page=0;
+const track=$('track');
+function loadImgs(blocks){
+  return Promise.all(blocks.filter(b=>b.t==='img'&&!b.nw&&!b.bad).map(b=>new Promise(res=>{
+    const im=new Image();const done=ok=>{if(ok&&im.naturalWidth>=120){b.nw=im.naturalWidth;b.nh=im.naturalHeight}else b.bad=1;res()};
+    im.onload=()=>done(1);im.onerror=()=>done(0);setTimeout(()=>done(im.complete&&im.naturalWidth),6000);im.src=b.src})));
+}
+async function open(a){
+  cur=a;$('home').hidden=true;$('reader').hidden=false;document.title=a.title;
+  track.innerHTML='<div class="page"><p class="kick">지면을 짜는 중…</p></div>';
+  await loadImgs(a.blocks);
+  try{const chars=[...new Set(a.title+a.blocks.map(b=>b.w?b.w.join(''):'').join(''))].join('');
+    await Promise.race([Promise.all(['16px "Newsreader"','16px "Source Serif 4"','italic 700 16px "Source Serif 4"','16px "Noto Serif KR"','900 16px "Noto Serif KR"','800 16px "Noto Serif Display"'].map(f=>document.fonts.load(f,chars))),new Promise(r=>setTimeout(r,4000))]);
+    await document.fonts.ready}catch(e){}
+  if(cur===a)paginate(a.pos);
+}
+/* aim for ~30 characters (5-6 words) a line, like a printed broadsheet column */
+function colsFor(W){if(settings.cols!=='auto')return +settings.cols;const fs=settings.fs,cw=fs*14.2+fs*1.1;return Math.max(1,Math.min(6,Math.round((W-24+fs*1.1)/cw)))}
+function mkPage(first,n){
+  const p=document.createElement('section');p.className='page';
+  if(first){
+    const m=document.createElement('header');m.className='mast';
+    const k=document.createElement('p');k.className='kick';k.textContent=cur.source||'';
+    const h=document.createElement('h1');h.className='head';h.textContent=cur.title;h.lang=/[가-힣]/.test(cur.title)?'ko':'en';
+    const by=document.createElement('div');by.className='by';
+    const s1=document.createElement('span');s1.textContent=cur.url?'원문 '+host(cur.url):'';
+    const s2=document.createElement('span');let d=cur.date?new Date(cur.date):cur.saved?new Date(cur.saved):null;s2.textContent=d&&!isNaN(d)?fmtDate(d):'';
+    by.append(s1,s2);if(!s1.textContent&&!s2.textContent)by.hidden=true;m.append(k,h,by);p.append(m);
+  }
+  const c=document.createElement('div');c.className='cols';const gap=Math.round(settings.fs*1.1);
+  c.style.gridTemplateColumns=`repeat(${n},minmax(0,1fr))`;c.style.columnGap=gap+'px';
+  for(let i=0;i<n;i++){const col=document.createElement('div');col.className='col';
+    col.lang=/[가-힣]/.test(cur.title)?'ko':'en';c.append(col)}
+  const f=document.createElement('footer');f.className='folio';f.innerHTML='<span class="src">&nbsp;</span><span class="turn">&nbsp;</span>';
+  p.append(c,f);return p;
+}
+const fits=col=>col.scrollHeight<=col.clientHeight+1;
+/* ---------- own line breaking for Latin text: greedy fill + syllable hyphens, every line justified by us, same on every browser ---------- */
+const CJK=/[\u1100-\u11ff\u3040-\u30ff\u3130-\u318f\u4e00-\u9fff\uac00-\ud7af]/;
+const isLatin=b=>(b.t==='p'||b.t==='q'||b.t==='li')&&!CJK.test(b.w.join(''));
+let LK='',LW=0,probeCol=null;const WM={};const LC=new WeakMap();
+function widths(type,texts){
+  const m=WM[LK+type]||(WM[LK+type]=new Map());
+  const need=[...new Set(texts)].filter(t=>!m.has(t));
+  if(need.length){const host=document.createElement(type==='q'?'blockquote':'p');host.className='probe';
+    const sp=need.map(t=>{const s=document.createElement('span');s.textContent=t;host.append(s);return s});
+    probeCol.append(host);sp.forEach((s,i)=>m.set(need[i],s.getBoundingClientRect().width));host.remove()}
+  return m;
+}
+function lines(b){
+  const c=LC.get(b);if(c&&c.k===LK)return c.L;
+  const P=hyW(b),core=P.map(x=>x.replace(/[\s\u00AD]+$/,'')),type=b.t==='q'?'q':'p';
+  const m=widths(type,[...core,'x x','xx','-']),sp=m.get('x x')-m.get('xx'),hy=m.get('-'),fs=settings.fs;
+  const full=LW-(b.t==='q'?fs*.7+2:b.t==='li'?fs:0)-1.5;
+  const L=[];let i=0;
+  while(i<P.length){
+    const avail=full-(i===0&&b.t==='p'?fs*1.1:0);
+    let w=0,best=-1,bestW=-1,slackW=0;const lwAt={};
+    for(let j=i;j<P.length;j++){
+      w+=m.get(core[j]);
+      const soft=P[j].endsWith('\u00AD'),space=/\s$/.test(P[j]),hard=/-$/.test(core[j]),last=j===P.length-1;
+      const lw=w+(soft?hy:0);lwAt[j]=lw;
+      if(lw>avail*1.03){if(j===i)best=i;break}  /* up to 3% over: squeezed below, like newspaper tracking */
+      if(space||soft||hard||last){best=j;if(!soft){bestW=j;slackW=avail-lw}}
+      if(space)w+=sp;
+    }
+    let end=bestW>=0&&(best===bestW||(slackW>=0&&slackW<=avail*.12))?bestW:best;if(end<i)end=i;
+    let tx=P.slice(i,end+1).join('').trimEnd();const brk=tx.endsWith('\u00AD');
+    tx=tx.replace(/\u00AD/g,'')+(brk?'-':'');
+    const lw=lwAt[end]||0,n=tx.length,isEnd=end===P.length-1,base=-.005*fs;let d=0;
+    if(lw>avail)d=-(lw-avail+.6)/n;                 /* tighten a slightly long line */
+    else if(!isEnd)d=Math.min(.04*fs,(avail-lw)*.55/n); /* spread a loose line into the letters, not just the gaps */
+    L.push({t:tx,ls:d?base+d:0});i=end+1;
+  }
+  LC.set(b,{k:LK,L});return L;
+}
+const units=b=>isLatin(b)?lines(b).length:hyW(b).length;
+function frag(b,from,to,bi){
+  const el=document.createElement(b.t==='h'?'h3':b.t==='q'?'blockquote':'p');
+  if(b.t==='li')el.className='li';
+  if(isLatin(b)){const L=lines(b);el.classList.add('lines');if(b.t==='li')el.classList.add('ll');
+    for(let k=from;k<to;k++){const d=document.createElement('span');d.className='ln'+(k===0&&b.t==='p'?' i1':'')+(k===L.length-1?' end':'');d.textContent=L[k].t;if(L[k].ls)d.style.letterSpacing=L[k].ls.toFixed(3)+'px';el.append(d)}
+    if(from>0)el.classList.add('cont');el.dataset.bi=bi;return el}
+  const T=hyW(b);let tx=T.slice(from,to).join('').trimEnd();if(to<T.length&&tx.endsWith('\u00AD'))tx=tx.slice(0,-1)+'-';el.textContent=tx;
+  if(from>0)el.classList.add('cont');if(to<hyW(b).length)el.classList.add('brk');
+  el.dataset.bi=bi;return el;
+}
+function figure(b,col,maxH){
+  const f=document.createElement('figure');const im=document.createElement('img');
+  im.src=b.src;im.alt=b.cap||'';const w=Math.min(col.clientWidth,maxH*b.nw/b.nh);
+  im.style.width=w+'px';im.style.height=Math.round(w*b.nh/b.nw)+'px';im.dataset.cap=b.cap||'';f.append(im);
+  if(b.cap){const c=document.createElement('figcaption');c.textContent=b.cap;f.append(c)}
+  return f;
+}
+function paginate(pos){
+  if(!cur)return;
+  document.documentElement.style.setProperty('--fs',settings.fs+'px');
+  document.documentElement.style.setProperty('--lh',{t:1.12,n:1.24,w:1.42}[settings.lh]||1.24);
+  const W=track.clientWidth,n=colsFor(W),B=cur.blocks.filter(b=>!b.bad);
+  track.innerHTML='';starts=[];
+  let bi=0,wo=0,pg=0;
+  const ratio={s:.3,m:.5,l:.85}[settings.img];
+  while(bi<B.length&&pg<500){
+    const p=mkPage(pg===0,n);track.append(p);starts.push([bi,wo]);
+    if(pg===0){const h=p.querySelector('h1');let fs=Math.min(48,Math.max(28,W/(n>1?11:9)));
+      do{h.style.fontSize=fs+'px';fs-=2}while(p.querySelector('.mast').offsetHeight>p.clientHeight*.42&&fs>16)}
+    if(pg===0){probeCol=p.querySelector('.col');LW=probeCol.clientWidth;LK=LW+'|'+settings.fs+'|'+n}
+    for(const col of p.querySelectorAll('.col')){
+      while(bi<B.length){
+        const b=B[bi];
+        if(b.t==='img'){
+          let f=figure(b,col,col.clientHeight*ratio);col.append(f);
+          if(fits(col)){bi++;continue}
+          if(col.children.length===1){f.remove();f=figure(b,col,Math.max(60,col.clientHeight-(b.cap?60:16)));col.append(f);bi++;continue}
+          f.remove();break;
+        }
+        const len=units(b);let el=frag(b,wo,len,bi);col.append(el);
+        if(fits(col)){bi++;wo=0;continue}
+        if(b.t==='h'){if(col.children.length>1){el.remove();break}bi++;wo=0;continue}
+        let lo=wo,hi=len;
+        while(hi-lo>1){const mid=(lo+hi)>>1;const t=frag(b,wo,mid,bi);el.replaceWith(t);el=t;if(fits(col))lo=mid;else hi=mid}
+        el.remove();
+        if(lo>wo){col.append(frag(b,wo,lo,bi));wo=lo}
+        else if(col.children.length===0){const k=Math.min(len,wo+1);col.append(frag(b,wo,k,bi));wo=k;if(wo>=len){bi++;wo=0}}
+        break;
+      }
+      const last=col.lastElementChild;
+      if(last&&last.tagName==='H3'&&col.children.length>1&&bi<B.length){bi=+last.dataset.bi;wo=0;last.remove()}
+    }
+    pg++;
+  }
+  const pages=[...track.children],N=pages.length,src=cur.source||host(cur.url);
+  pages.forEach((p,i)=>{const [a,b]=p.querySelector('.folio').children;a.textContent=`지면 · ${src}`;
+    if(i<N-1)b.textContent=`${i+2}면에 계속 ▸`;else{b.className='';b.textContent='끝'}});
+  let target=0;if(pos&&pos.s){for(let i=0;i<starts.length;i++){const s=starts[i];if(s[0]<pos.s[0]||(s[0]===pos.s[0]&&s[1]<=pos.s[1]))target=i}}
+  go(target,true);
+}
+function go(i,instant){
+  const N=track.children.length;page=Math.max(0,Math.min(N-1,i));
+  track.scrollTo({left:page*track.clientWidth,behavior:instant?'instant':'smooth'});ind();
+}
+function ind(){$('pg').textContent=`${page+1} / ${track.children.length}면`;
+  if(cur){cur.pos={p:page,s:starts[page]};if(!cur.sample)saveLib()}}
+let st;track.addEventListener('scroll',()=>{clearTimeout(st);st=setTimeout(()=>{const p=Math.round(track.scrollLeft/track.clientWidth);if(p!==page){page=p;ind()}},90)});
+track.addEventListener('click',e=>{
+  const im=e.target.closest('img');if(im){lbOpen(im);return}
+  if(!$('panel').hidden){togglePanel(false);return}
+  const r=track.getBoundingClientRect(),x=(e.clientX-r.left)/r.width;
+  if(x>.7)go(page+1);else if(x<.3)go(page-1);
+});
+$('prev').onclick=()=>go(page-1);$('next').onclick=()=>go(page+1);
+$('back').onclick=()=>{$('reader').hidden=true;$('home').hidden=false;togglePanel(false);document.title='지면 리더';renderList()};
+document.addEventListener('keydown',e=>{if($('reader').hidden||!$('lb').hidden||/INPUT|TEXTAREA/.test(e.target.tagName))return;
+  if(e.key==='ArrowRight'||e.key===' '||e.key==='PageDown'){e.preventDefault();go(page+1)}else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();go(page-1)}});
+function togglePanel(v){$('panel').hidden=!v;$('aa').setAttribute('aria-expanded',v)}
+$('aa').onclick=()=>togglePanel($('panel').hidden);
+function syncSeg(){document.querySelectorAll('.seg').forEach(s=>s.querySelectorAll('button').forEach(b=>{
+  if(s.dataset.k!=='fs')b.setAttribute('aria-pressed',String(settings[s.dataset.k])===b.dataset.v)}))}
+document.querySelectorAll('.seg').forEach(s=>s.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const k=s.dataset.k;
+  if(k==='fs')settings.fs=Math.max(11,Math.min(24,settings.fs+ +b.dataset.v));else settings[k]=b.dataset.v;
+  store.set('jm.set2',settings);syncSeg();paginate(cur&&cur.pos);
+}));
+syncSeg();
+let rt,lastW=0,lastH=0;new ResizeObserver(()=>{const w=track.clientWidth,h=track.clientHeight;if(!cur||$('reader').hidden||(w===lastW&&h===lastH))return;lastW=w;lastH=h;clearTimeout(rt);rt=setTimeout(()=>paginate(cur.pos),150)}).observe(track);
+let ft;document.fonts&&document.fonts.addEventListener('loadingdone',()=>{if(!cur||$('reader').hidden)return;clearTimeout(ft);ft=setTimeout(()=>paginate(cur.pos),120)});
+
+/* ---------- image lightbox: pinch, drag, double-tap ---------- */
+const lb=$('lb'),li=$('lbImg');let z={s:1,x:0,y:0},pts=new Map(),g0=null;
+const apply=()=>li.style.transform=`translate(calc(-50% + ${z.x}px),calc(-50% + ${z.y}px)) scale(${z.s})`;
+function lbOpen(im){li.src=im.src;$('lbCap').textContent=im.dataset.cap||'';z={s:1,x:0,y:0};apply();lb.hidden=false}
+const snap=()=>{const p=[...pts.values()];g0={z:{...z},p:p.map(q=>({...q})),d:p.length>1?Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y):0}};
+lb.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});lb.setPointerCapture(e.pointerId);snap()});
+lb.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});const p=[...pts.values()];
+  if(p.length>1&&g0.d){z.s=Math.max(1,Math.min(8,g0.z.s*Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)/g0.d))}
+  else if(p.length===1){z.x=g0.z.x+p[0].x-g0.p[0].x;z.y=g0.z.y+p[0].y-g0.p[0].y}apply()});
+const up=e=>{pts.delete(e.pointerId);snap();if(z.s===1&&!pts.size){z.x=0;z.y=0;apply()}};
+lb.addEventListener('pointerup',up);lb.addEventListener('pointercancel',up);
+lb.addEventListener('dblclick',e=>{z.s=z.s>1?1:2.5;if(z.s===1){z.x=z.y=0}apply()});
+lb.addEventListener('wheel',e=>{e.preventDefault();z.s=Math.max(1,Math.min(8,z.s*(e.deltaY<0?1.15:.87)));apply()},{passive:false});
+$('zIn').onclick=()=>{z.s=Math.min(8,z.s*1.5);apply()};$('zOut').onclick=()=>{z.s=Math.max(1,z.s/1.5);if(z.s===1){z.x=z.y=0}apply()};
+$('z1').onclick=()=>{z={s:1,x:0,y:0};apply()};
+$('lbX').onclick=()=>{lb.hidden=true};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!lb.hidden)lb.hidden=true});
+
+renderList();
+/* open a link passed as ?url=… (share sheet, shortcuts, bookmarks) */
+{const q=new URLSearchParams(location.search);const u=q.get('url')||((q.get('text')||'').match(/https?:\/\/\S+/)||[])[0];
+ if(u){$('url').value=u;history.replaceState(null,'',location.pathname);$('urlForm').requestSubmit()}}
+}
+</script>
+</body>
+</html>
