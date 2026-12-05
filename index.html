@@ -503,12 +503,14 @@ $('urlForm').addEventListener('submit',async e=>{
     const words=a.blocks.reduce((n,b)=>n+(b.w?b.w.length:0),0);
     if(words<40){say('본문을 거의 못 가져왔어요. 유료·로그인 기사일 수 있어요 — 아래 "본문 직접 붙여넣기"를 써 보세요.',true);$('pasteBox').open=true;if(!words)return}
     else say('');
-    keep(a);open(a);
+    keep(a);open(a);$('url').value='';
   }catch(err){
     say(err.name==='AbortError'?'시간이 너무 오래 걸려 멈췄어요. 다시 시도하거나 본문을 붙여넣어 주세요.':'링크를 불러오지 못했어요. 이 화면이 외부 접속을 막고 있거나 사이트가 거부했을 수 있어요. 본문을 복사해 아래에 붙여넣으면 바로 볼 수 있어요.',true);
     $('pasteBox').open=true;
   }finally{$('go').disabled=false}
 });
+/* tapping the link box starts fresh */
+$('url').addEventListener('focus',()=>{if($('url').value){$('url').value='';say('')}});
 let pastedHTML='';
 $('pBody').addEventListener('paste',e=>{const h=e.clipboardData&&e.clipboardData.getData('text/html');pastedHTML=h||''});
 $('pBody').addEventListener('input',()=>{if(!$('pBody').value)pastedHTML=''});
