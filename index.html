@@ -351,55 +351,126 @@ function textToBlocks(txt){
   return out.filter(Boolean);
 }
 const SKIP='script,style,noscript,nav,footer,aside,form,button,iframe,svg,select,input,header nav,[aria-hidden=true]';
-function htmlToBlocks(html,base){
+const INLINE=new Set(['a','b','strong','i','em','span','u','sup','sub','small','mark','font','abbr','cite','code','q','s','time','label','del','ins']);
+const BLOCKY='p,div,img,figure,h1,h2,h3,h4,h5,h6,ul,ol,table,blockquote,section,article,picture';
+function htmlToBlocks(html,base,whole){
   const doc=new DOMParser().parseFromString(html,'text/html');
   doc.querySelectorAll(SKIP).forEach(n=>n.remove());
-  const root=doc.querySelector('article')||doc.querySelector('main')||doc.body;
+  const root=whole?doc.body:(doc.querySelector('article')||doc.querySelector('main')||doc.body);
   const out=[];
-  const img=(n,cap)=>{let s=n.getAttribute('src')||n.getAttribute('data-src')||'';try{s=new URL(s,base||location.href).href}catch(e){return}
+  const pickSet=v=>{if(!v)return '';let best='',bw=0;const ms=[...v.matchAll(/([^\s,][^\s]*?)\s+(\d+(?:\.\d+)?)[wx]/g)];if(!ms.length)return v.trim().split(/[\s,]+/)[0];for(const [,u,d] of ms){const w=parseFloat(d)<10?parseFloat(d)*500:parseFloat(d);
+      if(!best||(w<=1100&&w>bw)||(bw>1100&&w<bw)){best=u;bw=w}}return best};
+  const img=(n,cap)=>{const pic=n.closest('picture'),srcEl=pic&&pic.querySelector('source[srcset],source[data-srcset]');
+    let s=n.getAttribute('data-src')||n.getAttribute('data-lazy-src')||n.getAttribute('data-original')||'';
+    const src=n.getAttribute('src')||''
+    if(!s)s=pickSet(n.getAttribute('data-srcset')||n.getAttribute('srcset')||(srcEl&&(srcEl.getAttribute('data-srcset')||srcEl.getAttribute('srcset'))));
+    if(!s)s=src;
+    if(/placeholder|spacer|blank\.(gif|png)|1x1\./i.test(s))return;
+    if(!s||/^data:image\/(gif|svg)/.test(s))return;
+    try{s=new URL(s,base||location.href).href}catch(e){return}
     if(/^(https?:|data:image)/.test(s))out.push({t:'img',src:s,cap:(cap||n.getAttribute('alt')||'').replace(/^Image \d+:?\s*/,'').trim()})};
+  const isCap=c=>c.matches('figcaption,.img_desc,.caption,.photo_desc,.txt_caption,[class*=caption]');
   const walk=n=>{
+    let buf='';const flush=()=>{const b=blk('p',buf);if(b)out.push(b);buf=''};
     for(const c of [...n.childNodes]){
-      if(c.nodeType===3){const b=blk('p',c.textContent);if(b&&c.textContent.trim().length>20)out.push(b);continue}
+      if(c.nodeType===3){buf+=c.textContent;continue}
       if(c.nodeType!==1)continue;
       const t=c.tagName.toLowerCase();
+      if(t==='br'){flush();continue}
+      if(isCap(c)){flush();const last=out[out.length-1];const s=c.textContent.replace(/\s+/g,' ').trim();if(last&&last.t==='img'){if(s)last.cap=s}else{const b=blk('p',s);if(b)out.push(b)}continue}
+      if(INLINE.has(t)&&!c.querySelector(BLOCKY)){buf+=c.textContent;continue}
+      flush();
       if(t==='img'){img(c);continue}
-      if(t==='figure'){const i=c.querySelector('img'),fc=c.querySelector('figcaption');if(i)img(i,fc&&fc.textContent);else walk(c);continue}
+      if(t==='figure'){const im=c.querySelectorAll('img'),fc=c.querySelector('figcaption');if(!im.length){walk(c);continue}
+        const n0=out.length;im.forEach(i=>img(i));if(out.length>n0&&fc)out[out.length-1].cap=fc.textContent.replace(/\s+/g,' ').trim();continue}
       if(/^h[1-6]$/.test(t)){out.push(blk('h',c.textContent));continue}
-      if(['p','blockquote','li','pre','dd','dt','figcaption','td'].includes(t)){
+      if(['p','blockquote','li','pre','dd','dt','td'].includes(t)){
         c.querySelectorAll('img').forEach(i=>img(i));
-        if(t!=='li'&&c.querySelector('p,li,h2,h3')){walk(c);continue}
+        if(t!=='li'&&c.querySelector('p,li,h2,h3,br')){walk(c);continue}
         out.push(blk(t==='blockquote'?'q':t==='li'?'li':'p',c.textContent));continue}
       walk(c);
     }
+    flush();
   };
   walk(root);
   return out.filter(Boolean);
 }
+/* page furniture that slips into article bodies: menus, share/subscribe buttons, copyright footers */
+const JUNK=/^(본문\s?바로가기|이전\s?페이지|다음\s?페이지|메뉴|검색|구독(하기|중)?|기사\s?원문|원문\s?보기|추천|공유(하기)?|닫기|좋아요|댓글|글자\s?크기|인쇄|프린트|스크랩|PICK|광고|AD|Advertisement|Skip to|Image \d+|Share|Subscribe|Sign in|Log in|Read more|Related|From Wikipedia)\b/i;
+const TAILHEAD=/^(References|Notes|Citations|External links|See also|Further reading|Bibliography|Sources|More on this story|Related (stories|articles)|참고\s?문헌|각주|출처|외부\s?링크|같이\s?보기|관련\s?기사|많이\s?본\s?뉴스|함께\s?볼\s?만한\s?뉴스)\b/i;
+const END=/(무단\s?전재|재배포\s?금지|Copyright\s?[ⓒ©(]|^[ⓒ©]\s?\S+)/i;
 function tidy(blocks,title){
   const tl=(title||'').replace(/\s+/g,'').toLowerCase();
-  const out=blocks.filter((b,i)=>{
+  let out=blocks.filter(b=>{
     if(b.t==='img')return true;
     const s=b.w.join('').trim();
     if(b.t==='h'&&s.replace(/\s+/g,'').toLowerCase()===tl)return false;
-    if(/^(Image \d+|Advertisement|광고|Skip to)/i.test(s))return false;
+    if(s.length<40&&JUNK.test(s))return false;
+    if(/^\[(edit|편집|원본 편집|소스 편집)\]$/i.test(s)||(b.t==='li'&&/^[↑^]\s?/.test(s)))return false;  /* wiki edit links, citation lists */
     return true;
   });
+  const cut=out.findIndex((b,i)=>i>=3&&b.w&&((b.t==='h'&&TAILHEAD.test(b.w.join('').trim()))||(b.w.join('').length<200&&END.test(b.w.join('')))));
+  if(cut>0)out=out.slice(0,cut);
   while(out.length&&out[out.length-1].t==='h')out.pop();
   return out;
 }
 
-/* ---------- fetching ---------- */
+/* ---------- fetching: rendered page HTML via Jina Reader → site rule or Readability → blocks; markdown as fallback ---------- */
 const host=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return ''}};
+const SITES=[
+  {m:/(^|\.)naver\.com$/,body:'#dic_area,#newsEndContents,._article_content,#articeBody,.se-main-container,#postViewArea',
+   title:'#title_area,.media_end_head_headline,h2.end_tit,.se-title-text,.se_title',src:'.media_end_head_top_logo img[alt],.press_logo img[alt]',
+   date:'.media_end_head_info_datestamp_time[data-date-time],[data-date-time]'},
+  {m:/(^|\.)daum\.net$/,body:'.article_view,#harmonyContainer',title:'.tit_view',src:'#kakaoServiceLogo,.link_cp img[alt]',date:'.num_date'},
+];
+let rdy=null;
+const loadReadability=()=>rdy||(rdy=new Promise((res,rej)=>{if(window.Readability)return res();const s=document.createElement('script');
+  s.src='https://cdn.jsdelivr.net/npm/@mozilla/readability@0.5.0/Readability.js';s.onload=res;s.onerror=()=>{rdy=null;rej(new Error('readability'))};document.head.append(s)}));
+const words=a=>a?a.blocks.reduce((n,b)=>n+(b.w?b.w.length:0),0):0;
+const meta=(doc,...names)=>{for(const n of names){const m=doc.querySelector(`meta[property="${n}"],meta[name="${n}"]`);if(m&&m.content)return m.content.trim()}return ''};
+async function viaHtml(url,signal){
+  const r=await fetch('https://r.jina.ai/'+url,{headers:{Accept:'application/json','X-Return-Format':'html'},signal});
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  const d=(await r.json()).data||{};if(!d.html)throw new Error('empty');
+  const base=d.url||url,doc=new DOMParser().parseFromString(d.html,'text/html');
+  const bt=doc.createElement('base');bt.href=base;doc.head.prepend(bt);
+  const H=host(base),s=SITES.find(x=>x.m.test(H));
+  let content='',title='',source='',date='';
+  if(s){const body=doc.querySelector(s.body);
+    if(body&&body.textContent.trim().length>80){content=body.innerHTML;
+      const t=doc.querySelector(s.title);title=t?t.textContent.replace(/\s+/g,' ').trim():'';
+      const sr=s.src&&doc.querySelector(s.src);source=sr?(sr.getAttribute('alt')||sr.textContent).trim():'';
+      const dt=s.date&&doc.querySelector(s.date);date=dt?(dt.getAttribute('data-date-time')||dt.textContent).trim().replace(' ','T'):''}}
+  let by='',generic=false;
+  if(!content){await loadReadability();const a=new Readability(doc.cloneNode(true),{charThreshold:300,keepClasses:true}).parse();
+    if(a&&a.content){content=a.content;title=a.title||'';source=a.siteName||'';date=a.publishedTime||'';by=(a.byline||'').trim();generic=true}}
+  if(!content)throw new Error('no article');
+  title=title||meta(doc,'og:title')||d.title||H;
+  source=source||meta(doc,'og:site_name')||H;
+  date=date||meta(doc,'article:published_time','og:article:published_time','pubdate');
+  const blocks=tidy(htmlToBlocks(content,base,true),title);
+  if(generic){/* short name lines before the first real paragraph are the byline */
+    const names=[];while(blocks.length>1&&names.length<4&&blocks[0].t==='p'&&blocks[0].w.join('').trim().length<50&&blocks.slice(1).some(b=>b.w&&b.w.join('').length>=80)){names.push(blocks.shift().w.join('').trim().replace(/,$/,''))}
+    if(!by&&names.length)by=names.join(', ').replace(/(\S)and$/,'$1 and')}
+  if(by.length>80)by='';
+  return {title,url,source,date,by,blocks};
+}
+async function viaMarkdown(url,signal){
+  const r=await fetch('https://r.jina.ai/'+url,{headers:{Accept:'application/json','X-Retain-Images':'all'},signal});
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  const d=(await r.json()).data||{};
+  const html=window.marked?marked.parse(d.content||''):'<pre>'+(d.content||'')+'</pre>';
+  const title=d.title||host(url);
+  return {title,url,source:host(url),date:d.publishedTime||'',blocks:tidy(htmlToBlocks(html,url),title)};
+}
 async function fetchArticle(url){
-  const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),30000);
+  url=url.replace(/^(https?:\/\/)(blog\.naver\.com)\//,'$1m.blog.naver.com/');  /* desktop blog hides the post in an iframe */
+  const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),35000);
   try{
-    const r=await fetch('https://r.jina.ai/'+url,{headers:{Accept:'application/json','X-Retain-Images':'all'},signal:ctl.signal});
-    if(!r.ok)throw new Error('HTTP '+r.status);
-    const j=await r.json();const d=j.data||{};
-    const html=window.marked?marked.parse(d.content||''):'<pre>'+(d.content||'')+'</pre>';
-    const title=d.title||host(url);
-    return {title,url,source:host(url),date:d.publishedTime||'',blocks:tidy(htmlToBlocks(html,url),title)};
+    let a=null;try{a=await viaHtml(url,ctl.signal)}catch(e){if(e.name==='AbortError')throw e}
+    if(words(a)>=40)return a;
+    const b=await viaMarkdown(url,ctl.signal);
+    return words(a)>words(b)?a:b;
   }finally{clearTimeout(tm)}
 }
 
@@ -478,7 +549,7 @@ function mkPage(first,n){
     const k=document.createElement('p');k.className='kick';k.textContent=cur.source||'';
     const h=document.createElement('h1');h.className='head';h.textContent=cur.title;h.lang=/[가-힣]/.test(cur.title)?'ko':'en';
     const by=document.createElement('div');by.className='by';
-    const s1=document.createElement('span');s1.textContent=cur.url?'원문 '+host(cur.url):'';
+    const s1=document.createElement('span');s1.textContent=cur.by?(/^(by|글|기자)\b/i.test(cur.by)?cur.by:'By '+cur.by):cur.url?'원문 '+host(cur.url):'';
     const s2=document.createElement('span');let d=cur.date?new Date(cur.date):cur.saved?new Date(cur.saved):null;s2.textContent=d&&!isNaN(d)?fmtDate(d):'';
     by.append(s1,s2);if(!s1.textContent&&!s2.textContent)by.hidden=true;m.append(k,h,by);p.append(m);
   }

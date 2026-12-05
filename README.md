@@ -19,5 +19,5 @@
 
 ## 구조
 - `index.html` 하나로 동작하는 정적 페이지. 서버 없음.
-- 본문 추출은 [Jina Reader](https://jina.ai/reader) (`r.jina.ai`)를 브라우저에서 직접 호출.
+- 본문 추출: [Jina Reader](https://jina.ai/reader)(`r.jina.ai`)로 렌더링된 페이지 HTML을 받아, 네이버·다음은 기사 본문 영역을 직접 집고, 그 외 사이트는 [Mozilla Readability](https://github.com/mozilla/readability)로 본문만 뽑는다. 메뉴·구독·공유 버튼·저작권 문구·참고문헌은 걸러낸다. 실패하면 Jina 마크다운으로 대체.
 - 읽은 글과 설정은 브라우저의 localStorage에만 저장된다.
