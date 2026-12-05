@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>지면 리더</title>
+<title>Like Newspaper</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="지면">
+<meta name="apple-mobile-web-app-title" content="Like Newspaper">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#ffffff">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Display:ital,wdth,wght@0,62.5..100,600..900;1,62.5..100,600..900&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,700;1,8..60,400;1,8..60,700&family=Noto+Serif+KR:wght@400;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&family=Noto+Serif+Display:ital,wdth,wght@0,62.5..100,600..900;1,62.5..100,600..900&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,700;1,8..60,400;1,8..60,700&family=Noto+Serif+KR:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
 /* VOICE: quiet broadsheet — black ink, hairline rules, nothing that moves but the page.
    IDEA: a printed newspaper page: fixed columns, turn the page instead of scrolling.
@@ -41,7 +41,8 @@ button{cursor:pointer}
 #home{max-width:760px;margin:0 auto;padding:22px max(4vw,16px) 60px;font-family:var(--body)}
 .nameplate{text-align:center;border-bottom:1px solid var(--rule);padding:4px 0 8px}
 .motto{font-size:12px;font-style:italic;color:var(--mute);margin:2px 0 0}
-.nameplate h1{margin:0;font-family:var(--hd);font-weight:900;font-size:clamp(56px,17vw,96px);line-height:1.05;letter-spacing:.02em}
+.nameplate h1{margin:0;font-family:"UnifrakturMaguntia","Noto Serif Display",serif;font-weight:400;font-size:clamp(40px,12.4vw,88px);line-height:1.12;letter-spacing:0;white-space:nowrap}
+.bl{font-family:"UnifrakturMaguntia",serif;font-size:1.15em;font-style:normal}
 .dateline{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--rule);padding:5px 0;font-size:13px;color:var(--ink)}
 .lead{font-size:17px;margin:18px 0 14px;color:var(--mute)}
 .load{display:flex;gap:8px}
@@ -64,7 +65,7 @@ details.paste summary{cursor:pointer;font-weight:600;padding:8px 0;min-height:44
 .tag{white-space:nowrap;font-size:11px;border:1px solid var(--mute);padding:0 4px;margin-left:6px;vertical-align:2px}
 </style>
 <main id="home">
-  <header class="nameplate"><h1>지면</h1><p class="motto">나만을 위한 조간 · 스크롤 없는 신문</p></header>
+  <header class="nameplate"><h1>Like Newspaper</h1><p class="motto">나만을 위한 조간 · 스크롤 없는 신문</p></header>
   <div class="dateline"><span id="today"></span><span>제1호 · 무료</span></div>
   <p class="lead serif">읽고 싶은 글의 링크를 넣으면 신문 지면처럼 단으로 나눠 보여줍니다. 좌우로 넘기거나 화면 양끝을 탭하세요.</p>
   <form class="load" id="urlForm">
@@ -174,7 +175,7 @@ $('today').textContent=fmtDate(new Date());
 
 /* ---------- sample article (written for this app) ---------- */
 const SAMPLE_IMG='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="900" height="560" viewBox="0 0 900 560"><rect width="900" height="560" fill="#ece8dc"/><rect x="170" y="60" width="560" height="440" fill="#fffefb" stroke="#222" stroke-width="3"/><rect x="200" y="90" width="500" height="44" fill="#222"/><g fill="#9a978d">'+[0,1,2].map(c=>Array.from({length:12},(_,r)=>`<rect x="${200+c*172}" y="${160+r*26}" width="${c==2&&r>8?90:156}" height="10"/>`).join('')).join('')+'</g><path d="M367 150v320M539 150v320" stroke="#c9c5b8" stroke-width="2"/><path d="M80 300h70l-20-20M80 300l-0 0M150 300l-20 20" stroke="#1d5fa8" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M820 300h-70l20-20M750 300l20 20" stroke="#1d5fa8" stroke-width="6" fill="none" stroke-linecap="round"/></svg>');
-const SAMPLE={id:'sample',sample:true,title:'스크롤 대신 넘기는 화면, 왜 더 잘 읽힐까',source:'지면 예시 기사 · Claude 작성',url:'',date:'',text:`종이 신문을 펼치면 눈은 먼저 지면 전체를 한 번 훑는다. 제목이 어디 있고, 기사가 몇 단에 걸쳐 있고, 사진이 어디쯤 놓였는지가 한눈에 들어온다. 읽기 시작하기도 전에 글의 크기와 모양을 알게 되는 셈이다.
+const SAMPLE={id:'sample',sample:true,title:'스크롤 대신 넘기는 화면, 왜 더 잘 읽힐까',source:'예시 기사 · Claude 작성',url:'',date:'',text:`종이 신문을 펼치면 눈은 먼저 지면 전체를 한 번 훑는다. 제목이 어디 있고, 기사가 몇 단에 걸쳐 있고, 사진이 어디쯤 놓였는지가 한눈에 들어온다. 읽기 시작하기도 전에 글의 크기와 모양을 알게 되는 셈이다.
 스크롤 화면은 다르다. 글은 아래로 끝없이 이어지고, 지금 어디쯤 읽고 있는지는 오른쪽 끝의 가느다란 막대로만 짐작할 수 있다. 손가락을 조금만 세게 밀어도 읽던 줄을 놓치고, 다시 찾느라 눈이 위아래를 오간다.
 ## 고정된 지면이 주는 것
 페이지가 고정되어 있으면 텍스트가 화면 위의 '장소'를 갖는다. 왼쪽 단 위쪽에서 읽은 문장, 오른쪽 단 아래에서 본 인용문처럼 내용이 위치와 함께 기억에 남는다. 많은 사람이 종이책에서 "그 문장이 왼쪽 페이지 아래쯤 있었다"고 떠올리는 것도 같은 이유다.
@@ -478,7 +479,7 @@ function paginate(pos){
     pg++;
   }
   const pages=[...track.children],N=pages.length,src=cur.source||host(cur.url);
-  pages.forEach((p,i)=>{const [a,b]=p.querySelector('.folio').children;a.textContent=`지면 · ${src}`;
+  pages.forEach((p,i)=>{const [a,b]=p.querySelector('.folio').children;a.textContent='';const bl=document.createElement('span');bl.className='bl';bl.textContent='Like Newspaper';a.append(bl,` · ${src}`);
     if(i<N-1)b.textContent=`${i+2}면에 계속 ▸`;else{b.className='';b.textContent='끝'}});
   let target=0;if(pos&&pos.s){for(let i=0;i<starts.length;i++){const s=starts[i];if(s[0]<pos.s[0]||(s[0]===pos.s[0]&&s[1]<=pos.s[1]))target=i}}
   go(target,true);
@@ -497,7 +498,7 @@ track.addEventListener('click',e=>{
   if(x>.7)go(page+1);else if(x<.3)go(page-1);
 });
 $('prev').onclick=()=>go(page-1);$('next').onclick=()=>go(page+1);
-$('back').onclick=()=>{$('reader').hidden=true;$('home').hidden=false;togglePanel(false);document.title='지면 리더';renderList()};
+$('back').onclick=()=>{$('reader').hidden=true;$('home').hidden=false;togglePanel(false);document.title='Like Newspaper';renderList()};
 document.addEventListener('keydown',e=>{if($('reader').hidden||!$('lb').hidden||/INPUT|TEXTAREA/.test(e.target.tagName))return;
   if(e.key==='ArrowRight'||e.key===' '||e.key==='PageDown'){e.preventDefault();go(page+1)}else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();go(page-1)}});
 function togglePanel(v){$('panel').hidden=!v;$('aa').setAttribute('aria-expanded',v)}

@@ -1,6 +1,6 @@
 {
-  "name": "지면 리더",
-  "short_name": "지면",
+  "name": "Like Newspaper",
+  "short_name": "Like News",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
