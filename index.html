@@ -55,13 +55,21 @@ details.paste{margin-top:14px;border-top:1px solid var(--hair);padding-top:10px}
 details.paste summary{cursor:pointer;font-weight:600;padding:8px 0;min-height:44px;display:flex;align-items:center}
 .paste input,.paste textarea{width:100%;border:1px solid var(--rule);background:var(--paper);padding:10px 12px;font-size:16px;border-radius:0;margin-bottom:8px}
 .paste textarea{height:180px;resize:vertical}
-.index h2{font-family:var(--hd);font-weight:800;font-stretch:78%;font-size:22px;margin:34px 0 0;padding-bottom:4px;border-bottom:2px solid var(--rule)}
+.index h2.x{font-family:var(--hd);font-weight:800;font-stretch:78%;font-size:22px;margin:34px 0 0;padding-bottom:4px;border-bottom:2px solid var(--rule)}
 .index ul{list-style:none;margin:0;padding:0}
 .index li{display:flex;align-items:center;border-bottom:1px solid var(--hair)}
 .index a{flex:1;display:block;padding:14px 0;color:inherit;text-decoration:none;cursor:pointer}
 .index a b{display:block;font-size:21px;line-height:1.2;font-weight:800}
 .index a span{font-size:13px;color:var(--mute)}
 .index .x{width:44px;height:44px;border:0;background:none;color:var(--mute);font-size:20px}
+.tabs{display:flex;gap:18px;margin:34px 0 0;border-bottom:2px solid var(--rule)}
+.tab{border:0;background:none;padding:0 0 4px;font-family:var(--hd);font-weight:800;font-stretch:78%;font-size:22px;color:var(--mute);margin-bottom:-2px;border-bottom:4px solid transparent;min-height:44px}
+.tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink)}
+.tab span{font:600 13px var(--body);vertical-align:3px}
+.hgroup{padding:14px 0 4px}.hgroup>b{display:block;font-size:20px;line-height:1.2;cursor:pointer}.hgroup>span{font-size:13px;color:var(--mute)}
+.hgroup ul{list-style:none;margin:6px 0 0;padding:0}
+.htools{display:flex;justify-content:flex-end;padding-top:10px}
+.htools button{height:40px;border:1px solid var(--ink);background:none;padding:0 14px;font-size:14px}
 .tag{white-space:nowrap;font-size:11px;border:1px solid var(--mute);padding:0 4px;margin-left:6px;vertical-align:2px}
 </style>
 <main id="home">
@@ -80,7 +88,11 @@ details.paste summary{cursor:pointer;font-weight:600;padding:8px 0;min-height:44
     <textarea id="pBody" placeholder="기사 화면에서 본문을 전체 선택 → 복사 → 여기 붙여넣기" aria-label="본문"></textarea>
     <button class="btn ghost" id="pGo" type="button">이 글로 지면 만들기</button>
   </details>
-  <section class="index"><h2>최근 펼친 글</h2><ul id="list"></ul></section>
+  <section class="index">
+    <div class="tabs" role="tablist"><button class="tab" role="tab" data-tab="list" aria-selected="true">최근 펼친 글</button><button class="tab" role="tab" data-tab="hls" aria-selected="false">하이라이트 모음 <span id="hlCount"></span></button></div>
+    <ul id="list" role="tabpanel"></ul>
+    <div id="hls" role="tabpanel" hidden></div>
+  </section>
 </main>
 
 <style>
@@ -131,6 +143,26 @@ details.paste summary{cursor:pointer;font-weight:600;padding:8px 0;min-height:44
 .folio{flex:none;display:flex;justify-content:space-between;align-items:baseline;gap:8px;border-top:1px solid var(--rule);margin-top:6px;padding-top:5px;font:13px var(--body);color:var(--mute)}
 .folio .turn{color:var(--ink);font-style:italic;border-bottom:2px solid var(--blue);padding-bottom:1px;white-space:nowrap}
 .folio .src{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.col{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+mark.hl{color:inherit;padding:0;-webkit-box-decoration-break:clone;box-decoration-break:clone;cursor:pointer}
+.c1{--hc:light-dark(rgb(255 214 0/.5),rgb(255 205 0/.38))}.c2{--hc:light-dark(rgb(120 220 90/.42),rgb(110 210 90/.33))}.c3{--hc:light-dark(rgb(255 120 170/.38),rgb(255 110 160/.33))}
+mark.hl{background:var(--hc)}mark.hl.on{outline:2px solid var(--ink);outline-offset:1px}
+#hlBtn{display:flex;align-items:center;gap:3px;font-size:13px}
+.hbar{position:absolute;left:50%;bottom:calc(44px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:6px;background:var(--ink);color:var(--paper);padding:6px 8px;box-shadow:0 6px 20px rgb(0 0 0/.25);white-space:nowrap}
+.hbar span{font-size:14px;padding:0 6px}
+.hbar button{height:40px;min-width:40px;border:0;background:none;color:inherit;font-size:14px;padding:0 10px}
+.hbar .sw{width:40px;padding:0;border-radius:50%;background:var(--hc);background-clip:content-box;border:6px solid transparent;box-shadow:inset 0 0 0 1px rgb(255 255 255/.3)}
+.hbar .sw.c1{--hc:#ffd400}.hbar .sw.c2{--hc:#7bd65a}.hbar .sw.c3{--hc:#ff7aa8}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:70%;z-index:7;background:var(--paper);border-top:2px solid var(--rule);box-shadow:0 -10px 30px rgb(0 0 0/.18);display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom)}
+.shead{display:flex;align-items:center;justify-content:space-between;padding:6px 8px 6px 16px;border-bottom:1px solid var(--hair)}
+.shead b{font-size:19px}.shead button{width:44px;height:44px;border:0;background:none;font-size:18px}
+.sheet ol{list-style:none;margin:0;padding:0 16px;overflow-y:auto}
+.hq{margin:0;padding:12px 0 12px 12px;white-space:pre-line;border-left:4px solid var(--hc);font:15px/1.45 var(--text);cursor:pointer}
+.hq small{display:block;margin-top:4px;font:italic 12px var(--body);color:var(--mute)}
+.sheet li,.hgroup li{border-bottom:1px solid var(--hair);display:flex;align-items:flex-start;gap:4px}
+.sheet li .hq,.hgroup li .hq{flex:1}
+.hdel{width:40px;height:44px;border:0;background:none;color:var(--mute);font-size:18px;flex:none}
+.empty{color:var(--mute);font-size:15px;padding:16px 0}
 </style>
 <section id="reader" hidden>
   <div class="bar">
@@ -138,6 +170,7 @@ details.paste summary{cursor:pointer;font-weight:600;padding:8px 0;min-height:44
     <span class="pg" id="pg"></span>
     <button id="prev" aria-label="이전 면">‹</button>
     <button id="next" aria-label="다음 면">›</button>
+    <button id="hlBtn" aria-label="이 글의 하이라이트"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M14.5 4.5l5 5L11 18H6v-5z" fill="#ffd400" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span id="hlN"></span></button>
     <button id="aa" aria-label="보기 설정" aria-expanded="false"><span class="head">Aa</span></button>
   </div>
   <div class="panel" id="panel" hidden>
@@ -148,6 +181,9 @@ details.paste summary{cursor:pointer;font-weight:600;padding:8px 0;min-height:44
     <div class="row"><span style="color:var(--mute);font-size:12px">이미지를 탭하면 확대해서 볼 수 있어요</span></div>
   </div>
   <div id="track" aria-live="polite"></div>
+  <div class="hbar" id="selBar" hidden><span>형광펜</span><button class="sw c1" data-c="1" aria-label="노랑"></button><button class="sw c2" data-c="2" aria-label="초록"></button><button class="sw c3" data-c="3" aria-label="분홍"></button></div>
+  <div class="hbar" id="markBar" hidden><button data-act="copy">복사</button><button data-act="del">하이라이트 지우기</button><button data-act="close" aria-label="닫기">✕</button></div>
+  <div class="sheet" id="hlSheet" hidden><div class="shead"><b class="head">이 글의 하이라이트</b><button id="hlClose" aria-label="닫기">✕</button></div><ol id="hlList"></ol></div>
 </section>
 
 <style>
@@ -229,6 +265,7 @@ const hyText=t=>t.replace(/[A-Za-z][A-Za-z'’-]{5,}/g,hyWord);
 const hyCache=new WeakMap();
 const hyW=b=>{let w=hyCache.get(b);if(w)return w;w=[];
   for(const t of b.w){const parts=hyText(t).split(/(?<=\u00AD|[A-Za-z]-)(?=[A-Za-z])/);w.push(...parts)}
+  let o=0;w.off=w.map(x=>{const r=o;o+=x.replace(/\u00AD/g,'').length;return r});w.off.push(o);  /* raw text offset of each piece */
   hyCache.set(b,w);return w};
 
 /* ---------- content → blocks ---------- */
@@ -304,10 +341,11 @@ let lib=store.get('jm.lib',[]);
 const settings=Object.assign({cols:'auto',fs:13.5,img:'m',lh:'n'},store.get('jm.set2',{}));
 const saveLib=()=>store.set('jm.lib',lib.slice(0,15));
 function renderList(){
+  prepSample();renderHls();
   const items=[SAMPLE,...lib];
   $('list').innerHTML=items.map((a,i)=>`<li><a data-i="${i}" tabindex="0"><b class="head"></b><span></span></a>${a.sample?'':`<button class="x" data-del="${i-1}" aria-label="삭제">×</button>`}</li>`).join('');
   [...$('list').querySelectorAll('a')].forEach((el,i)=>{const a=items[i];el.querySelector('b').textContent=a.title;
-    el.querySelector('span').textContent=(a.source||'')+(a.pos&&a.pos.p?` · ${a.pos.p+1}면까지 읽음`:'');
+    el.querySelector('span').textContent=(a.source||'')+(a.pos&&a.pos.p?` · ${a.pos.p+1}면까지 읽음`:'')+(a.hl&&a.hl.length?` · 하이라이트 ${a.hl.length}`:'');
     if(a.sample){const t=document.createElement('span');t.className='tag';t.textContent='예시';el.querySelector('b').appendChild(t)}});
 }
 $('list').addEventListener('click',e=>{
@@ -315,7 +353,7 @@ $('list').addEventListener('click',e=>{
   const a=e.target.closest('a[data-i]');if(!a)return;const i=+a.dataset.i;
   open(i===0?prepSample():lib[i-1]);
 });
-const prepSample=()=>{if(!SAMPLE.blocks){SAMPLE.blocks=textToBlocks(SAMPLE.text)}return SAMPLE};
+const prepSample=()=>{if(!SAMPLE.blocks){SAMPLE.blocks=textToBlocks(SAMPLE.text)}if(!SAMPLE.hl)SAMPLE.hl=store.get('jm.hl.sample',[]);return SAMPLE};
 function keep(a){lib=lib.filter(x=>x.url?x.url!==a.url:x.id!==a.id);a.id=a.id||Date.now().toString(36);a.saved=a.saved||Date.now();lib.unshift(a);saveLib();renderList()}
 
 const say=(t,err)=>{$('msg').textContent=t;$('msg').className='msg'+(err?' err':'')};
@@ -354,14 +392,15 @@ function loadImgs(blocks){
     const im=new Image();const done=ok=>{if(ok&&im.naturalWidth>=120){b.nw=im.naturalWidth;b.nh=im.naturalHeight}else b.bad=1;res()};
     im.onload=()=>done(1);im.onerror=()=>done(0);setTimeout(()=>done(im.complete&&im.naturalWidth),6000);im.src=b.src})));
 }
-async function open(a){
-  cur=a;$('home').hidden=true;$('reader').hidden=false;document.title=a.title;
+async function open(a,hid){
+  a.blocks.forEach((b,i)=>b.ix=i);a.hl=a.hl||[];
+  cur=a;$('hlN').textContent=a.hl.length||'';$('hlSheet').hidden=true;hideBars();$('home').hidden=true;$('reader').hidden=false;document.title=a.title;
   track.innerHTML='<div class="page"><p class="kick">지면을 짜는 중…</p></div>';
   await loadImgs(a.blocks);
   try{const chars=[...new Set(a.title+a.blocks.map(b=>b.w?b.w.join(''):'').join(''))].join('');
     await Promise.race([Promise.all(['16px "Newsreader"','16px "Source Serif 4"','italic 700 16px "Source Serif 4"','16px "Noto Serif KR"','900 16px "Noto Serif KR"','800 16px "Noto Serif Display"'].map(f=>document.fonts.load(f,chars))),new Promise(r=>setTimeout(r,4000))]);
     await document.fonts.ready}catch(e){}
-  if(cur===a)paginate(a.pos);
+  if(cur===a){paginate(a.pos);if(hid)jumpTo(hid)}
 }
 /* aim for ~30 characters (5-6 words) a line, like a printed broadsheet column */
 function colsFor(W){if(settings.cols!=='auto')return +settings.cols;const fs=settings.fs,cw=fs*14.2+fs*1.1;return Math.max(1,Math.min(6,Math.round((W-24+fs*1.1)/cw)))}
@@ -419,7 +458,8 @@ function lines(b){
     const lw=lwAt[end]||0,n=tx.length,isEnd=end===P.length-1,base=-.005*fs;let d=0;
     if(lw>avail)d=-(lw-avail+.6)/n;                 /* tighten a slightly long line */
     else if(!isEnd)d=Math.min(.04*fs,(avail-lw)*.55/n); /* spread a loose line into the letters, not just the gaps */
-    L.push({t:tx,ls:d?base+d:0});i=end+1;
+    const raw=P.slice(i,end+1).join('').replace(/\u00AD/g,'').trimEnd();
+    L.push({t:tx,ls:d?base+d:0,o:P.off[i],n:raw.length});i=end+1;
   }
   LC.set(b,{k:LK,L});return L;
 }
@@ -428,9 +468,10 @@ function frag(b,from,to,bi){
   const el=document.createElement(b.t==='h'?'h3':b.t==='q'?'blockquote':'p');
   if(b.t==='li')el.className='li';
   if(isLatin(b)){const L=lines(b);el.classList.add('lines');if(b.t==='li')el.classList.add('ll');
-    for(let k=from;k<to;k++){const d=document.createElement('span');d.className='ln'+(k===0&&b.t==='p'?' i1':'')+(k===L.length-1?' end':'');d.textContent=L[k].t;if(L[k].ls)d.style.letterSpacing=L[k].ls.toFixed(3)+'px';el.append(d)}
+    for(let k=from;k<to;k++){const d=document.createElement('span');d.className='ln'+(k===0&&b.t==='p'?' i1':'')+(k===L.length-1?' end':'');paint(d,L[k].t,b,L[k].o,L[k].n);if(L[k].ls)d.style.letterSpacing=L[k].ls.toFixed(3)+'px';el.append(d)}
     if(from>0)el.classList.add('cont');el.dataset.bi=bi;return el}
-  const T=hyW(b);let tx=T.slice(from,to).join('').trimEnd();if(to<T.length&&tx.endsWith('\u00AD'))tx=tx.slice(0,-1)+'-';el.textContent=tx;
+  const T=hyW(b);let raw=T.slice(from,to).join('').trimEnd();const brk=to<T.length&&raw.endsWith('\u00AD');
+  raw=raw.replace(/\u00AD/g,'');paint(el,raw+(brk?'-':''),b,T.off[from],raw.length);
   if(from>0)el.classList.add('cont');if(to<hyW(b).length)el.classList.add('brk');
   el.dataset.bi=bi;return el;
 }
@@ -445,6 +486,7 @@ function paginate(pos){
   if(!cur)return;
   document.documentElement.style.setProperty('--fs',settings.fs+'px');
   document.documentElement.style.setProperty('--lh',{t:1.12,n:1.24,w:1.42}[settings.lh]||1.24);
+  buildHlIdx();
   const W=track.clientWidth,n=colsFor(W),B=cur.blocks.filter(b=>!b.bad);
   track.innerHTML='';starts=[];
   let bi=0,wo=0,pg=0;
@@ -492,13 +534,16 @@ function ind(){$('pg').textContent=`${page+1} / ${track.children.length}면`;
   if(cur){cur.pos={p:page,s:starts[page]};if(!cur.sample)saveLib()}}
 let st;track.addEventListener('scroll',()=>{clearTimeout(st);st=setTimeout(()=>{const p=Math.round(track.scrollLeft/track.clientWidth);if(p!==page){page=p;ind()}},90)});
 track.addEventListener('click',e=>{
+  if(selBusy())return;
+  const mk=e.target.closest('mark.hl');if(mk){markMenu(mk.dataset.h);return}
+  if(!$('markBar').hidden){hideBars();return}
   const im=e.target.closest('img');if(im){lbOpen(im);return}
   if(!$('panel').hidden){togglePanel(false);return}
   const r=track.getBoundingClientRect(),x=(e.clientX-r.left)/r.width;
   if(x>.7)go(page+1);else if(x<.3)go(page-1);
 });
 $('prev').onclick=()=>go(page-1);$('next').onclick=()=>go(page+1);
-$('back').onclick=()=>{$('reader').hidden=true;$('home').hidden=false;togglePanel(false);document.title='Like Newspaper';renderList()};
+$('back').onclick=()=>{hideBars();$('hlSheet').hidden=true;$('reader').hidden=true;$('home').hidden=false;togglePanel(false);document.title='Like Newspaper';renderList()};
 document.addEventListener('keydown',e=>{if($('reader').hidden||!$('lb').hidden||/INPUT|TEXTAREA/.test(e.target.tagName))return;
   if(e.key==='ArrowRight'||e.key===' '||e.key==='PageDown'){e.preventDefault();go(page+1)}else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();go(page-1)}});
 function togglePanel(v){$('panel').hidden=!v;$('aa').setAttribute('aria-expanded',v)}
@@ -508,11 +553,122 @@ function syncSeg(){document.querySelectorAll('.seg').forEach(s=>s.querySelectorA
 document.querySelectorAll('.seg').forEach(s=>s.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const k=s.dataset.k;
   if(k==='fs')settings.fs=Math.max(11,Math.min(24,settings.fs+ +b.dataset.v));else settings[k]=b.dataset.v;
-  store.set('jm.set2',settings);syncSeg();paginate(cur&&cur.pos);
+  store.set('jm.set2',settings);syncSeg();if(cur)paginate(cur.pos);
 }));
 syncSeg();
 let rt,lastW=0,lastH=0;new ResizeObserver(()=>{const w=track.clientWidth,h=track.clientHeight;if(!cur||$('reader').hidden||(w===lastW&&h===lastH))return;lastW=w;lastH=h;clearTimeout(rt);rt=setTimeout(()=>paginate(cur.pos),150)}).observe(track);
 let ft;document.fonts&&document.fonts.addEventListener('loadingdone',()=>{if(!cur||$('reader').hidden)return;clearTimeout(ft);ft=setTimeout(()=>paginate(cur.pos),120)});
+
+/* ---------- highlights: stored as raw-text offsets per block, so they survive any re-layout ---------- */
+let hlIdx=new Map();
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const rawOf=b=>b.w?b.w.join(''):'';
+function buildHlIdx(){hlIdx=new Map();for(const x of (cur&&cur.hl)||[])for(const g of x.segs){if(!hlIdx.has(g.x))hlIdx.set(g.x,[]);hlIdx.get(g.x).push({s:g.s,e:g.e,id:x.id,c:x.c})}}
+function paint(el,text,b,o,n){
+  el.dataset.x=b.ix;el.dataset.o=o;el.dataset.n=n;
+  const segs=(hlIdx.get(b.ix)||[]).filter(g=>g.e>o&&g.s<o+n).map(g=>({a:Math.max(0,g.s-o),z:Math.min(n,g.e-o),id:g.id,c:g.c})).sort((p,q)=>p.a-q.a);
+  let pos=0;
+  for(const g of segs){if(g.z<=pos)continue;if(g.a>pos)el.append(text.slice(pos,g.a));
+    const m=document.createElement('mark');m.className='hl c'+g.c;m.dataset.h=g.id;m.textContent=text.slice(Math.max(pos,g.a),g.z);el.append(m);pos=g.z}
+  el.append(text.slice(pos));
+}
+function saveHL(){if(!cur)return;if(cur.sample)store.set('jm.hl.sample',cur.hl);else saveLib();$('hlN').textContent=cur.hl.length||''}
+function charPos(el,node,off){
+  let k=0;const tw=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let t;
+  if(node.nodeType!==3){const ref=node.childNodes[off];while(t=tw.nextNode()){if(ref&&(ref===t||ref.contains(t)))return k;k+=t.length}return k}
+  while(t=tw.nextNode()){if(t===node)return k+off;k+=t.length}return k;
+}
+function rangeToSegs(r){
+  const els=[...track.querySelectorAll('[data-o]')].filter(e=>r.intersectsNode(e));if(!els.length)return null;
+  const f=els[0],l=els[els.length-1];
+  const a={x:+f.dataset.x,o:+f.dataset.o+Math.min(+f.dataset.n,f.contains(r.startContainer)?charPos(f,r.startContainer,r.startOffset):0)};
+  const z={x:+l.dataset.x,o:+l.dataset.o+Math.min(+l.dataset.n,l.contains(r.endContainer)?charPos(l,r.endContainer,r.endOffset):+l.dataset.n)};
+  const segs=[];
+  for(let x=a.x;x<=z.x;x++){const b=cur.blocks[x];if(!b||!b.w)continue;const raw=rawOf(b);
+    let s=x===a.x?a.o:0,e=x===z.x?z.o:raw.length;
+    const W=/[A-Za-z0-9'’]/;while(s>0&&W.test(raw[s-1])&&W.test(raw[s]))s--;while(e<raw.length&&W.test(raw[e])&&W.test(raw[e-1]))e++;  /* snap English to whole words */
+    while(s<e&&/\s/.test(raw[s]))s++;while(e>s&&/\s/.test(raw[e-1]))e--;
+    if(e>s)segs.push({x,s,e})}
+  return segs.length?segs:null;
+}
+const hlText=x=>x.segs.map(g=>rawOf(cur.blocks[g.x]||{}).slice(g.s,g.e)).join('\n');
+/* selection → floating marker bar */
+let selRange=null,selAt=0;
+const selBusy=()=>Date.now()-selAt<450;
+document.addEventListener('selectionchange',()=>{
+  if($('reader').hidden)return;const s=getSelection();
+  if(s&&!s.isCollapsed&&s.rangeCount&&track.contains(s.anchorNode)){selRange=s.getRangeAt(0).cloneRange();selAt=Date.now();$('markBar').hidden=true;$('selBar').hidden=false}
+  else{if(!$('selBar').hidden)selAt=Date.now();$('selBar').hidden=true}
+});
+['mousedown','touchstart','pointerdown'].forEach(t=>$('selBar').addEventListener(t,e=>e.preventDefault(),{passive:false}));
+/* touchstart is cancelled to keep the selection alive, so iOS sends no click: act on touchend too */
+$('selBar').addEventListener('touchend',e=>{const b=e.target.closest('[data-c]');if(b){e.preventDefault();applyHL(+b.dataset.c)}});
+$('selBar').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)applyHL(+b.dataset.c)});
+function applyHL(c){
+  if(!selRange||!cur)return;
+  const segs=rangeToSegs(selRange);if(!segs)return;
+  const x={id:uid(),c,segs,at:Date.now()};x.text=hlText(x);cur.hl.push(x);
+  getSelection().removeAllRanges();selRange=null;$('selBar').hidden=true;saveHL();
+  const keepPage=page;paginate(cur.pos);go(keepPage,true);
+}
+/* tap a highlight → copy / remove */
+let markId=null;
+function hideBars(){$('selBar').hidden=true;$('markBar').hidden=true;track.querySelectorAll('mark.on').forEach(m=>m.classList.remove('on'));markId=null}
+function markMenu(id){hideBars();markId=id;track.querySelectorAll(`mark[data-h="${id}"]`).forEach(m=>m.classList.add('on'));$('markBar').hidden=false}
+async function copyText(t){try{await navigator.clipboard.writeText(t);return true}catch(e){
+  const ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';document.body.append(ta);ta.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}ta.remove();return ok}}
+function delHL(a,id){a.hl=(a.hl||[]).filter(x=>x.id!==id);if(a.sample)store.set('jm.hl.sample',a.hl);else saveLib()}
+$('markBar').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;const x=cur.hl.find(y=>y.id===markId);
+  if(b.dataset.act==='copy'&&x){const ok=await copyText(x.text||hlText(x));b.textContent=ok?'복사됨':'복사 실패';setTimeout(()=>{b.textContent='복사';hideBars()},900);return}
+  if(b.dataset.act==='del'&&x){delHL(cur,x.id);$('hlN').textContent=cur.hl.length||'';const k=page;hideBars();paginate(cur.pos);go(k,true);return}
+  hideBars();
+});
+/* this article's highlights */
+function pageOf(id){const m=track.querySelector(`mark[data-h="${id}"]`);return m?[...track.children].indexOf(m.closest('.page')):-1}
+function jumpTo(id){const i=pageOf(id);if(i>=0){go(i,true);markMenu(id)}}
+function renderSheet(){
+  const L=$('hlList');L.innerHTML='';
+  if(!cur.hl.length){L.innerHTML='<li class="empty">아직 하이라이트가 없어요. 문장을 길게 눌러 선택한 뒤 아래 형광펜 색을 고르세요.</li>';return}
+  const items=cur.hl.map(x=>({x,p:pageOf(x.id)})).sort((a,b)=>a.p-b.p);
+  for(const {x,p} of items){const li=document.createElement('li');
+    const q=document.createElement('blockquote');q.className='hq c'+x.c;q.textContent=x.text||hlText(x);
+    const sm=document.createElement('small');sm.textContent=p>=0?`${p+1}면`:'';q.append(sm);
+    q.onclick=()=>{$('hlSheet').hidden=true;jumpTo(x.id)};
+    const d=document.createElement('button');d.className='hdel';d.setAttribute('aria-label','삭제');d.textContent='×';
+    d.onclick=()=>{delHL(cur,x.id);$('hlN').textContent=cur.hl.length||'';const k=page;paginate(cur.pos);go(k,true);renderSheet()};
+    li.append(q,d);L.append(li)}
+}
+$('hlBtn').onclick=()=>{togglePanel(false);hideBars();if($('hlSheet').hidden){renderSheet();$('hlSheet').hidden=false}else $('hlSheet').hidden=true};
+$('hlClose').onclick=()=>{$('hlSheet').hidden=true};
+/* home: every highlight, grouped by article */
+const allArts=()=>[prepSample(),...lib];
+function renderHls(){
+  const box=$('hls');box.innerHTML='';const arts=allArts().filter(a=>a.hl&&a.hl.length);
+  const total=arts.reduce((n,a)=>n+a.hl.length,0);$('hlCount').textContent=total?`(${total})`:'';
+  if(!total){box.innerHTML='<p class="empty">아직 하이라이트가 없어요. 기사를 읽다가 문장을 길게 눌러 선택하면 형광펜을 칠할 수 있어요.</p>';return}
+  const tools=document.createElement('div');tools.className='htools';const cp=document.createElement('button');cp.textContent='전체 복사';
+  cp.onclick=async()=>{const t=arts.map(a=>`${a.title}${a.url?'\n'+a.url:''}\n\n`+[...a.hl].sort((p,q)=>p.at-q.at).map(x=>'> '+(x.text||'').replace(/\n/g,'\n> ')).join('\n\n')).join('\n\n———\n\n');
+    const ok=await copyText(t);cp.textContent=ok?'복사됨':'복사 실패';setTimeout(()=>cp.textContent='전체 복사',1200)};
+  tools.append(cp);box.append(tools);
+  arts.sort((a,b)=>Math.max(...b.hl.map(x=>x.at))-Math.max(...a.hl.map(x=>x.at)));
+  for(const a of arts){const g=document.createElement('section');g.className='hgroup';
+    const t=document.createElement('b');t.className='head';t.textContent=a.title;t.onclick=()=>open(a);
+    const s=document.createElement('span');s.textContent=`${a.source||''} · ${a.hl.length}개`;
+    const ul=document.createElement('ul');
+    for(const x of [...a.hl].sort((p,q)=>p.at-q.at)){const li=document.createElement('li');
+      const q=document.createElement('blockquote');q.className='hq c'+x.c;q.textContent=x.text||'';
+      const sm=document.createElement('small');sm.textContent=new Date(x.at).toLocaleDateString('ko-KR',{month:'long',day:'numeric'});q.append(sm);
+      q.onclick=()=>open(a,x.id);
+      const d=document.createElement('button');d.className='hdel';d.setAttribute('aria-label','삭제');d.textContent='×';
+      d.onclick=()=>{delHL(a,x.id);renderList()};
+      li.append(q,d);ul.append(li)}
+    g.append(t,s,ul);box.append(g)}
+}
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-selected',x===b));
+  $('list').hidden=b.dataset.tab!=='list';$('hls').hidden=b.dataset.tab!=='hls';
+}));
 
 /* ---------- image lightbox: pinch, drag, double-tap ---------- */
 const lb=$('lb'),li=$('lbImg');let z={s:1,x:0,y:0},pts=new Map(),g0=null;
