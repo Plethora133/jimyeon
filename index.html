@@ -213,7 +213,12 @@ details.paste summary{cursor:pointer;font-weight:600;padding:8px 0;min-height:44
 .col{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 mark.hl{color:inherit;padding:0;-webkit-box-decoration-break:clone;box-decoration-break:clone;cursor:pointer}
 .c1{--hc:light-dark(rgb(255 214 0/.5),rgb(255 205 0/.38))}.c2{--hc:light-dark(rgb(120 220 90/.42),rgb(110 210 90/.33))}.c3{--hc:light-dark(rgb(255 120 170/.38),rgb(255 110 160/.33))}
-mark.hl{background:var(--hc)}mark.hl.on{outline:2px solid var(--ink);outline-offset:1px}
+mark.hl{background:var(--hc)}
+mark.hl.c0{background:none;text-decoration:underline dashed var(--blue) 2px;text-underline-offset:3px;-webkit-text-decoration:underline dashed var(--blue)}
+.hbar .more{border-left:1px solid rgb(255 255 255/.3);margin-left:4px;font-weight:600}
+.hbar.top{bottom:auto;top:54px}
+.cbar{flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 16px);white-space:normal}.cbar>span:first-child{flex-basis:100%;text-align:center;font-size:13px;padding:2px 4px 4px}
+.cbar .sws{display:flex;gap:6px}mark.hl.on{outline:2px solid var(--ink);outline-offset:1px}
 #hlBtn{display:flex;align-items:center;gap:3px;font-size:13px}
 .hbar{position:absolute;left:50%;bottom:calc(44px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:6px;background:var(--ink);color:var(--paper);padding:6px 8px;box-shadow:0 6px 20px rgb(0 0 0/.25);white-space:nowrap}
 .hbar span{font-size:14px;padding:0 6px}
@@ -248,7 +253,8 @@ mark.hl{background:var(--hc)}mark.hl.on{outline:2px solid var(--ink);outline-off
     <div class="row"><span style="color:var(--mute);font-size:12px">이미지를 탭하면 확대해서 볼 수 있어요</span></div>
   </div>
   <div id="track" aria-live="polite"></div>
-  <div class="hbar" id="selBar" hidden><span>형광펜</span><button class="sw c1" data-c="1" aria-label="노랑"></button><button class="sw c2" data-c="2" aria-label="초록"></button><button class="sw c3" data-c="3" aria-label="분홍"></button></div>
+  <div class="hbar" id="selBar" hidden><span>형광펜</span><button class="sw c1" data-c="1" aria-label="노랑"></button><button class="sw c2" data-c="2" aria-label="초록"></button><button class="sw c3" data-c="3" aria-label="분홍"></button><button class="more" id="contBtn" data-more="1" hidden>다음 면에 이어서 ▸</button></div>
+  <div class="hbar cbar" id="contBar" hidden><span id="contMsg"></span><span class="sws" id="contSw" hidden><button class="sw c1" data-c="1" aria-label="노랑"></button><button class="sw c2" data-c="2" aria-label="초록"></button><button class="sw c3" data-c="3" aria-label="분홍"></button></span><button data-act="more" id="contMore" hidden>이어서 ▸</button><button data-act="cancel">취소</button></div>
   <div class="hbar" id="markBar" hidden><button data-act="copy">복사</button><button data-act="del">하이라이트 지우기</button><button data-act="close" aria-label="닫기">✕</button></div>
   <div class="sheet" id="hlSheet" hidden><div class="shead"><b class="head">이 글의 하이라이트</b><button id="hlClose" aria-label="닫기">✕</button></div><ol id="hlList"></ol></div>
 </section>
@@ -677,6 +683,7 @@ function ind(){const N=track.children.length;$('pg').textContent=`${page+1} / ${
   bump()}
 let st;track.addEventListener('scroll',()=>{clearTimeout(st);st=setTimeout(()=>{const p=Math.round(track.scrollLeft/track.clientWidth);if(p!==page){page=p;ind()}},90)});
 track.addEventListener('click',e=>{
+  if(cont){if(!selBusy())contTap(e);return}
   if(selBusy())return;
   const mk=e.target.closest('mark.hl');if(mk){markMenu(mk.dataset.h);return}
   if(!$('markBar').hidden){hideBars();return}
@@ -706,7 +713,8 @@ let ft;document.fonts&&document.fonts.addEventListener('loadingdone',()=>{if(!cu
 let hlIdx=new Map();
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const rawOf=b=>b.w?b.w.join(''):'';
-function buildHlIdx(){hlIdx=new Map();for(const x of (cur&&cur.hl)||[])for(const g of x.segs){if(!hlIdx.has(g.x))hlIdx.set(g.x,[]);hlIdx.get(g.x).push({s:g.s,e:g.e,id:x.id,c:x.c})}}
+let pend=null;  /* dashed preview while a highlight is being carried over to the next page */
+function buildHlIdx(){hlIdx=new Map();for(const x of [...((cur&&cur.hl)||[]),...(pend?[pend]:[])])for(const g of x.segs){if(!hlIdx.has(g.x))hlIdx.set(g.x,[]);hlIdx.get(g.x).push({s:g.s,e:g.e,id:x.id,c:x.c})}}
 function paint(el,text,b,o,n){
   el.dataset.x=b.ix;el.dataset.o=o;el.dataset.n=n;
   const segs=(hlIdx.get(b.ix)||[]).filter(g=>g.e>o&&g.s<o+n).map(g=>({a:Math.max(0,g.s-o),z:Math.min(n,g.e-o),id:g.id,c:g.c})).sort((p,q)=>p.a-q.a);
@@ -721,11 +729,16 @@ function charPos(el,node,off){
   if(node.nodeType!==3){const ref=node.childNodes[off];while(t=tw.nextNode()){if(ref&&(ref===t||ref.contains(t)))return k;k+=t.length}return k}
   while(t=tw.nextNode()){if(t===node)return k+off;k+=t.length}return k;
 }
-function rangeToSegs(r){
+function rangePts(r){
   const els=[...track.querySelectorAll('[data-o]')].filter(e=>r.intersectsNode(e));if(!els.length)return null;
   const f=els[0],l=els[els.length-1];
   const a={x:+f.dataset.x,o:+f.dataset.o+Math.min(+f.dataset.n,f.contains(r.startContainer)?charPos(f,r.startContainer,r.startOffset):0)};
   const z={x:+l.dataset.x,o:+l.dataset.o+Math.min(+l.dataset.n,l.contains(r.endContainer)?charPos(l,r.endContainer,r.endOffset):+l.dataset.n)};
+  return {a,z,last:l};
+}
+const rangeToSegs=r=>{const p=rangePts(r);return p?segsFrom(p.a,p.z):null};
+const before=(p,q)=>p.x<q.x||(p.x===q.x&&p.o<q.o);
+function segsFrom(a,z){
   const segs=[];
   for(let x=a.x;x<=z.x;x++){const b=cur.blocks[x];if(!b||!b.w)continue;const raw=rawOf(b);
     let s=x===a.x?a.o:0,e=x===z.x?z.o:raw.length;
@@ -740,13 +753,17 @@ let selRange=null,selAt=0;
 const selBusy=()=>Date.now()-selAt<450;
 document.addEventListener('selectionchange',()=>{
   if($('reader').hidden)return;const s=getSelection();
-  if(s&&!s.isCollapsed&&s.rangeCount&&track.contains(s.anchorNode)){selRange=s.getRangeAt(0).cloneRange();selAt=Date.now();$('markBar').hidden=true;$('selBar').hidden=false}
+  if(s&&!s.isCollapsed&&s.rangeCount&&track.contains(s.anchorNode)){selRange=s.getRangeAt(0).cloneRange();selAt=Date.now();$('markBar').hidden=true;
+    if(cont){contEnd(selRange);return}
+    $('selBar').hidden=false;$('contBtn').hidden=!atPageEnd(selRange);
+    const rb=selRange.getBoundingClientRect();$('selBar').classList.toggle('top',rb.bottom>innerHeight*.55)}  /* keep the bar off the words you selected */
   else{if(!$('selBar').hidden)selAt=Date.now();$('selBar').hidden=true}
 });
 ['mousedown','touchstart','pointerdown'].forEach(t=>$('selBar').addEventListener(t,e=>e.preventDefault(),{passive:false}));
 /* touchstart is cancelled to keep the selection alive, so iOS sends no click: act on touchend too */
-$('selBar').addEventListener('touchend',e=>{const b=e.target.closest('[data-c]');if(b){e.preventDefault();applyHL(+b.dataset.c)}});
-$('selBar').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)applyHL(+b.dataset.c)});
+const selAct=b=>{if(b.dataset.more)contStart();else applyHL(+b.dataset.c)};
+$('selBar').addEventListener('touchend',e=>{const b=e.target.closest('[data-c],[data-more]');if(b){e.preventDefault();selAct(b)}});
+$('selBar').addEventListener('click',e=>{const b=e.target.closest('[data-c],[data-more]');if(b)selAct(b)});
 function applyHL(c){
   if(!selRange||!cur)return;
   const segs=rangeToSegs(selRange);if(!segs)return;
@@ -754,9 +771,49 @@ function applyHL(c){
   getSelection().removeAllRanges();selRange=null;$('selBar').hidden=true;saveHL();
   const keepPage=page;paginate(cur.pos);go(keepPage,true);
 }
+/* ---------- carry a highlight over the page break ---------- */
+let cont=null;
+function atPageEnd(r){
+  const pg=(r.endContainer.nodeType===3?r.endContainer.parentElement:r.endContainer).closest('.page');if(!pg||pg===track.lastElementChild)return false;
+  const els=[...pg.querySelectorAll('[data-o]')];return els.slice(-2).some(e=>r.intersectsNode(e));
+}
+function contMsg(){const has=cont&&cont.moved;
+  $('contMsg').textContent=has?'여기까지 칠할 색을 고르세요. 더 이어지면 "이어서".':'이어서 칠할 끝 부분을 탭하거나 선택하세요';
+  $('contSw').hidden=!has;$('contMore').hidden=!has||page>=track.children.length-1}
+function contPreview(){pend={id:'__pend',c:0,segs:segsFrom(cont.a,cont.z)||[]};const k=page;paginate(cur.pos);go(k,true)}
+function contStart(){
+  const p=selRange&&rangePts(selRange);if(!p)return;
+  cont={a:p.a,z:p.z,moved:false};getSelection().removeAllRanges();selRange=null;$('selBar').hidden=true;
+  contPreview();go(page+1);$('contBar').hidden=false;contMsg();
+}
+function contEnd(r){const p=rangePts(r);if(!p||!before(cont.a,p.z))return;cont.z=p.z;cont.moved=true;contMsg()}
+function caretAt(x,y){
+  if(document.caretPositionFromPoint){const q=document.caretPositionFromPoint(x,y);return q&&{n:q.offsetNode,o:q.offset}}
+  if(document.caretRangeFromPoint){const q=document.caretRangeFromPoint(x,y);return q&&{n:q.startContainer,o:q.startOffset}}
+  return null;
+}
+function contTap(e){
+  const c=caretAt(e.clientX,e.clientY);if(!c)return;
+  const el=(c.n.nodeType===3?c.n.parentElement:c.n).closest('[data-o]');if(!el||!track.contains(el))return;
+  const x=+el.dataset.x,raw=rawOf(cur.blocks[x]);let o=+el.dataset.o+Math.min(+el.dataset.n,charPos(el,c.n,c.o));
+  while(o<raw.length&&/\S/.test(raw[o]))o++;  /* to the end of the tapped word */
+  const z={x,o};if(!before(cont.a,z))return;
+  cont.z=z;cont.moved=true;contPreview();contMsg();
+}
+function contStop(){cont=null;pend=null;$('contBar').hidden=true}
+['mousedown','touchstart','pointerdown'].forEach(t=>$('contBar').addEventListener(t,e=>e.preventDefault(),{passive:false}));
+function contAct(b){
+  if(b.dataset.c){const segs=segsFrom(cont.a,cont.z);if(segs){const x={id:uid(),c:+b.dataset.c,segs,at:Date.now()};x.text=hlText(x);cur.hl.push(x);saveHL()}
+    getSelection().removeAllRanges();contStop();const k=page;paginate(cur.pos);go(k,true);return}
+  if(b.dataset.act==='more'){getSelection().removeAllRanges();cont.moved=false;contPreview();go(page+1);contMsg();return}
+  if(b.dataset.act==='cancel'){getSelection().removeAllRanges();contStop();const k=page;paginate(cur.pos);go(k,true)}
+}
+$('contBar').addEventListener('touchend',e=>{const b=e.target.closest('[data-c],[data-act]');if(b){e.preventDefault();contAct(b)}});
+$('contBar').addEventListener('click',e=>{const b=e.target.closest('[data-c],[data-act]');if(b)contAct(b)});
+
 /* tap a highlight → copy / remove */
 let markId=null;
-function hideBars(){$('selBar').hidden=true;$('markBar').hidden=true;track.querySelectorAll('mark.on').forEach(m=>m.classList.remove('on'));markId=null}
+function hideBars(){if(cont)contStop();$('selBar').hidden=true;$('markBar').hidden=true;track.querySelectorAll('mark.on').forEach(m=>m.classList.remove('on'));markId=null}
 function markMenu(id){hideBars();markId=id;track.querySelectorAll(`mark[data-h="${id}"]`).forEach(m=>m.classList.add('on'));$('markBar').hidden=false}
 async function copyText(t){try{await navigator.clipboard.writeText(t);return true}catch(e){
   const ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';document.body.append(ta);ta.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}ta.remove();return ok}}
